@@ -3,13 +3,14 @@
 Produces single-issuer workbooks (`AMZN_Q4_2024.xlsx`, `AAPL_FQ3_2024.xlsx`) and the
 multi-issuer portfolio workbook (`LP_Portfolio_Comp_Master.xlsx`) with:
 - Exact 5 required sheets: `Financials`, `Segments`, `Cash Flow`, `Guidance`, `Notes`
-- Blue font (`#0000FF`) + cell provenance comments + PDF page hyperlinks for Reducto literals
+- Blue font (`#0000FF`) + cell provenance comments + PDF page hyperlinks for source literals
 - Black font (`#000000`) + live Excel formulas (`=...`) for all derived margins, YoY %, mixes, and bridges
 - Native `openpyxl.chart.BarChart` charts (never blending distinct issuers into one series)
 """
 
 from __future__ import annotations
 
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -21,10 +22,15 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from schemas import CitedNumber, CitedText, DocumentExtractionBundle
+from schemas import CitedNumber, CitedText, DocumentExtractionBundle, IncomeStatementPeriod
 from src.validate import BundleValidationReport
 
 REQUIRED_SHEETS = ("Financials", "Segments", "Cash Flow", "Guidance", "Notes")
+
+NEUTRAL_SHEET_SUBTITLE = (
+    "Amounts in USD millions except per-share amounts and share counts as labeled. "
+    "Blue = source literal; Black = formula."
+)
 
 FONT_FAMILY = "Calibri"
 FONT_TITLE = Font(name=FONT_FAMILY, size=13, bold=True, color="0F172A")
@@ -56,9 +62,85 @@ BORDER_GRID = Border(left=THIN_GRAY, right=THIN_GRAY, top=THIN_GRAY, bottom=THIN
 BORDER_SUBTOTAL = Border(top=TOP_SLATE, bottom=BOTTOM_DOUBLE, left=THIN_GRAY, right=THIN_GRAY)
 
 FMT_CURRENCY = '#,##0;(#,##0);"-"'
+FMT_CURRENCY_DEC = '#,##0.0;(#,##0.0);"-"'
 FMT_PERCENT = "0.0%"
+FMT_PP = '+0.0" pp";(0.0" pp");"-"'
 FMT_EPS = '$#,##0.00;($#,##0.00);"-"'
 FMT_SHARES = '#,##0;(#,##0);"-"'
+FMT_SHARES_MILLIONS_DEC = '#,##0.0;(#,##0.0);"-"'
+
+_BOILERPLATE_OR_PUFFERY_PATTERNS = (
+    re.compile(r"forward-looking statements", re.IGNORECASE),
+    re.compile(r"subject to substantial uncertainty", re.IGNORECASE),
+    re.compile(r"inherently unpredictable", re.IGNORECASE),
+    re.compile(r"actual results could differ", re.IGNORECASE),
+    re.compile(r"potential risks include outcomes of claims", re.IGNORECASE),
+    re.compile(r"historically experienced higher net sales", re.IGNORECASE),
+    re.compile(r"macroeconomic conditions,\s*including inflation", re.IGNORECASE),
+    re.compile(r"\bthe company believes\b", re.IGNORECASE),
+    re.compile(r"\bfastest speeds ever\b", re.IGNORECASE),
+    re.compile(r"\brecord-breaking\b", re.IGNORECASE),
+    re.compile(r"\bbiggest .* in over a decade\b", re.IGNORECASE),
+    re.compile(r"\bworld['’]s largest\b", re.IGNORECASE),
+    re.compile(r"\bmost successful yet\b", re.IGNORECASE),
+    re.compile(r"\bmost-watched .* ever\b", re.IGNORECASE),
+)
+
+
+def _is_clean_factual_text(text: str | None) -> bool:
+    """Return True only if text is non-empty and free of SEC safe-harbor boilerplate and PR superlatives."""
+    if not text or not text.strip():
+        return False
+    return not any(pat.search(text) for pat in _BOILERPLATE_OR_PUFFERY_PATTERNS)
+
+
+def _sanitize_guidance_assumption(cited: CitedText) -> CitedText:
+    """Strip editorial qualifiers ('unusually large ', 'Also, as a reminder, ') from guidance assumptions."""
+    if not cited.value:
+        return cited
+    cleaned = re.sub(r"\ban\s+unusually\s+large,?\s+(?=[aeiou])", "an ", cited.value, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bunusually\s+large,?\s*", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"^also,\s*as a reminder,\s*", "", cleaned, flags=re.IGNORECASE)
+    if cleaned and cleaned[0].islower():
+        cleaned = cleaned[0].upper() + cleaned[1:]
+    if cleaned == cited.value:
+        return cited
+    return cited.model_copy(update={"value": cleaned})
+
+
+def normalize_tax_provision_sign(period: IncomeStatementPeriod | None) -> CitedNumber | None:
+    """Normalize P&L Provision for Income Taxes so tax expense is positive and net tax benefit is negative.
+
+    Uses the deterministic P&L identity `Pre-Tax Income - Tax Expense + Equity-Method == Net Income`
+    so issuers that print tax expense in parentheses (e.g., Amazon `(2,325)`) follow the same sign
+    convention as issuers that print tax expense positive (e.g., Apple `4,046`), without ever
+    misclassifying a genuine tax benefit.
+    """
+    if period is None:
+        return None
+    cited_tax = period.income_tax_provision
+    if cited_tax.value is None:
+        return cited_tax
+    pretax = period.pretax_income.value
+    net = period.net_income.value
+    tax = cited_tax.value
+    eq = period.equity_method_investment_net.value or Decimal("0")
+    if pretax is not None and net is not None:
+        if abs((pretax - tax + eq) - net) <= Decimal("2"):
+            return cited_tax
+        if abs((pretax + tax + eq) - net) <= Decimal("2"):
+            return cited_tax.model_copy(update={"value": -tax})
+    return cited_tax
+
+
+def _normalize_fx_impact_sign(cited: CitedNumber | None) -> CitedNumber | None:
+    """Ensure unfavorable FX impacts extracted as positive numbers are signed negative."""
+    if cited is None or cited.value is None:
+        return cited
+    raw = (cited.raw_text or "").lower()
+    if cited.value > 0 and "unfavorable" in raw and "favorable (" not in raw:
+        return cited.model_copy(update={"value": -cited.value})
+    return cited
 
 
 def _to_excel_number(val: Decimal | None, *, scale_percent: bool = False) -> float | int | None:
@@ -81,7 +163,7 @@ def _attach_citation_comment(cell: Any, source_pdf: str, cited: CitedNumber | Ci
     )
     snippet = (cited.raw_text or str(cited.value)).replace("\n", " ")[:180]
     comment_text = f"Source: {source_pdf} p.{cited.page}\nSnippet: {snippet}\nConfidence: {conf}"
-    comment = Comment(comment_text, "Reducto V3")
+    comment = Comment(comment_text, "Filing Provenance")
     comment.width = 320
     comment.height = 75
     cell.comment = comment
@@ -166,11 +248,30 @@ def _yoy_pct_formula(cur_cell: str, prior_cell: str) -> str:
     )
 
 
+def _yoy_expense_magnitude_pct_formula(cur_cell: str, prior_cell: str) -> str:
+    """Excel YoY % formula for negative-signed expense/deduction lines (`=(ABS(cur)-ABS(prior))/ABS(prior)`)."""
+    return (
+        f'=IF(OR(ISBLANK({cur_cell}),ISBLANK({prior_cell}),{prior_cell}=0),"",'
+        f"(ABS({cur_cell})-ABS({prior_cell}))/ABS({prior_cell}))"
+    )
+
+
 def _yoy_diff_formula(cur_cell: str, prior_cell: str) -> str:
     return f'=IF(OR(ISBLANK({cur_cell}),ISBLANK({prior_cell})),"",{cur_cell}-{prior_cell})'
 
 
-def _style_sheet_chrome(ws: Worksheet, title: str, subtitle: str, headers: list[str], header_row: int = 4) -> None:
+def _pp_diff_formula(cur_cell: str, prior_cell: str) -> str:
+    """Percentage-point difference formula (`=(Cur - Prior)*100` paired with `+0.0" pp"` format)."""
+    return f'=IF(OR(ISBLANK({cur_cell}),ISBLANK({prior_cell})),"",({cur_cell}-{prior_cell})*100)'
+
+
+def _style_sheet_chrome(
+    ws: Worksheet,
+    title: str,
+    subtitle: str,
+    headers: list[str],
+    header_row: int = 4,
+) -> None:
     ws.views.sheetView[0].showGridLines = False
     ws.cell(row=1, column=1, value=title).font = FONT_TITLE
     ws.cell(row=2, column=1, value=subtitle).font = FONT_SUBTITLE
@@ -180,7 +281,7 @@ def _style_sheet_chrome(ws: Worksheet, title: str, subtitle: str, headers: list[
         c.font = FONT_HEADER
         c.fill = FILL_HEADER
         c.alignment = Alignment(
-            horizontal="left" if idx <= 3 or idx == len(headers) else "right",
+            horizontal="left" if idx <= 4 or idx == len(headers) else "right",
             vertical="center",
             wrap_text=True,
         )
@@ -241,6 +342,17 @@ def _write_meta_prefix(
         c.alignment = Alignment(horizontal="left", vertical="center")
 
 
+def _is_duplicate_ttm_cashflow_kpi(metric_name: str, period_scope: str) -> bool:
+    lower = metric_name.lower()
+    if period_scope == "TTM_12M":
+        return True
+    if "trailing twelve months" in lower or "-- ttm" in lower or "(ttm)" in lower:
+        return True
+    if "operating cash flow" in lower or "free cash flow" in lower:
+        return True
+    return False
+
+
 def _populate_financials_sheet(
     ws: Worksheet,
     bundles: list[DocumentExtractionBundle],
@@ -254,11 +366,11 @@ def _populate_financials_sheet(
         "Unit",
         "Current Quarter",
         "Prior-Year Quarter",
-        "YoY Change ($)",
+        "YoY Change ($ / pp)",
         "YoY Change (%)",
         "Cumulative (FY / 9M)",
         "Prior Cumulative",
-        "Cum YoY (%)",
+        "Cum Change (% / pp)",
         "Period Scope",
         "Source Citation",
     ]
@@ -267,8 +379,7 @@ def _populate_financials_sheet(
         if is_master
         else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Consolidated Financials & Key Metrics"
     )
-    subtitle = "Blue = Reducto V3 extracted source literal (hover cell for snippet & confidence) | Black = Live Excel formula | Units in $ millions except per-share & share counts"
-    _style_sheet_chrome(ws, title, subtitle, headers, header_row=4)
+    _style_sheet_chrome(ws, title, NEUTRAL_SHEET_SUBTITLE, headers, header_row=4)
 
     row = 5
     chart_anchors: list[tuple[str, int, int, int]] = []  # (ticker, header_label_row, rev_row, opinc_row)
@@ -290,7 +401,6 @@ def _populate_financials_sheet(
             f"{cls.company_name} ({tkr}) — Statement of Operations ({cls.primary_quarter_label} vs. {cls.prior_year_quarter_label}; {cls.secondary_cumulative_label or ''})",
             len(headers),
         )
-        # Put explicit period labels on the banner row columns E/F/I/J so charts and analysts see exact period names
         ws.cell(row=row, column=5, value=cls.primary_quarter_label).font = FONT_SECTION
         ws.cell(row=row, column=6, value=cls.prior_year_quarter_label).font = FONT_SECTION
         if cls.secondary_cumulative_label:
@@ -332,12 +442,68 @@ def _populate_financials_sheet(
             sc = ws.cell(row=r, column=12, value=_scope_text)
             sc.font = FONT_MUTED
             sc.border = BORDER_SUBTOTAL if bold else BORDER_GRID
-            _write_citation_link(ws, r, 13, _tkr, q_val, c_val, pq_val)
+            _write_citation_link(ws, r, 13, _tkr, q_val, c_val, pq_val, pc_val)
             row += 1
             return r
 
+        def add_pct_rate_row(
+            label: str,
+            q_cited: CitedNumber | None,
+            pq_cited: CitedNumber | None,
+            c_cited: CitedNumber | None,
+            pc_cited: CitedNumber | None,
+            *,
+            q_formula: str,
+            pq_formula: str,
+            c_formula: str,
+            pc_formula: str,
+            derived_note: str,
+            _bundle: DocumentExtractionBundle = bundle,
+            _src: str = src,
+            _scope_text: str = scope_text,
+            _tkr: str = tkr,
+        ) -> int:
+            """Write blue cited percentage where explicitly printed in filing; black derived formula otherwise.
+            Standardizes `+0.0" pp"` percentage-point change formulas in Col G (quarterly) and Col K (cumulative).
+            """
+            nonlocal row
+            r = row
+            _write_meta_prefix(ws, r, _bundle, label, "%")
+            any_disclosed = any(
+                x is not None and x.value is not None for x in (q_cited, pq_cited, c_cited, pc_cited)
+            )
+            for col_i, cited_v, fallback_f in (
+                (5, q_cited, q_formula),
+                (6, pq_cited, pq_formula),
+                (9, c_cited, c_formula),
+                (10, pc_cited, pc_formula),
+            ):
+                if cited_v is not None and cited_v.value is not None:
+                    _write_cited_number(
+                        ws, r, col_i, cited_v, source_pdf=_src, number_format=FMT_PERCENT, scale_percent=True
+                    )
+                else:
+                    _write_formula(ws, r, col_i, fallback_f, number_format=FMT_PERCENT)
+
+            _write_formula(ws, r, 7, _pp_diff_formula(f"E{r}", f"F{r}"), number_format=FMT_PP)
+            ws.cell(row=r, column=8).border = BORDER_GRID
+            _write_formula(ws, r, 11, _pp_diff_formula(f"I{r}", f"J{r}"), number_format=FMT_PP)
+
+            scope_cell = ws.cell(
+                row=r,
+                column=12,
+                value=f"{_scope_text} (Disclosed %)" if any_disclosed else derived_note,
+            )
+            scope_cell.font = FONT_MUTED
+            scope_cell.border = BORDER_GRID
+            _write_citation_link(ws, r, 13, _tkr, q_cited, c_cited, pq_cited, pc_cited)
+            row += 1
+            return r
+
+        prod_sales_row: int | None = None
+        serv_sales_row: int | None = None
         if cq.product_net_sales.value is not None or pq.product_net_sales.value is not None:
-            add_pnl_cited_row(
+            prod_sales_row = add_pnl_cited_row(
                 "Net Product Sales",
                 cq.product_net_sales,
                 pq.product_net_sales,
@@ -345,7 +511,7 @@ def _populate_financials_sheet(
                 pcum.product_net_sales if pcum else None,
             )
         if cq.service_net_sales.value is not None or pq.service_net_sales.value is not None:
-            add_pnl_cited_row(
+            serv_sales_row = add_pnl_cited_row(
                 "Net Service Sales",
                 cq.service_net_sales,
                 pq.service_net_sales,
@@ -362,19 +528,113 @@ def _populate_financials_sheet(
             bold=True,
         )
 
-        if fin.disclosed_q_net_sales_ex_fx_yoy_pct.value is not None:
+        # Constant-Currency (Ex-FX) Net Sales block (YoY % + FX $ impact + Implied Constant-Currency Sales)
+        q_fx_sales = _normalize_fx_impact_sign(fin.q_fx_impact_millions)
+        cum_fx_sales = _normalize_fx_impact_sign(fin.cum_fx_impact_millions)
+        if (
+            fin.disclosed_q_net_sales_ex_fx_yoy_pct.value is not None
+            or fin.disclosed_cum_net_sales_ex_fx_yoy_pct.value is not None
+        ):
             r = row
-            _write_meta_prefix(ws, r, bundle, "Disclosed Net Sales YoY Growth (Constant Currency / Ex-FX)", "%")
-            _write_cited_number(
-                ws, r, 8, fin.disclosed_q_net_sales_ex_fx_yoy_pct,
-                source_pdf=src, number_format=FMT_PERCENT, scale_percent=True,
-            )
-            for empty_c in (5, 6, 7, 9, 10, 11):
+            _write_meta_prefix(ws, r, bundle, "Disclosed Net Sales YoY Growth (Ex-FX)", "%")
+            for empty_c in (5, 6, 7, 9, 10):
                 ws.cell(row=r, column=empty_c).border = BORDER_GRID
-            ws.cell(row=r, column=12, value=cls.primary_quarter_label).font = FONT_MUTED
+            _write_cited_number(
+                ws,
+                r,
+                8,
+                fin.disclosed_q_net_sales_ex_fx_yoy_pct,
+                source_pdf=src,
+                number_format=FMT_PERCENT,
+                scale_percent=True,
+            )
+            _write_cited_number(
+                ws,
+                r,
+                11,
+                fin.disclosed_cum_net_sales_ex_fx_yoy_pct,
+                source_pdf=src,
+                number_format=FMT_PERCENT,
+                scale_percent=True,
+            )
+            ws.cell(
+                row=r,
+                column=12,
+                value=scope_text
+                if fin.disclosed_cum_net_sales_ex_fx_yoy_pct.value is not None
+                else cls.primary_quarter_label,
+            ).font = FONT_MUTED
             ws.cell(row=r, column=12).border = BORDER_GRID
-            _write_citation_link(ws, r, 13, tkr, fin.disclosed_q_net_sales_ex_fx_yoy_pct)
+            _write_citation_link(
+                ws,
+                r,
+                13,
+                tkr,
+                fin.disclosed_q_net_sales_ex_fx_yoy_pct,
+                fin.disclosed_cum_net_sales_ex_fx_yoy_pct,
+            )
             row += 1
+
+        if (q_fx_sales and q_fx_sales.value is not None) or (cum_fx_sales and cum_fx_sales.value is not None):
+            fx_sales_row = row
+            _write_meta_prefix(ws, fx_sales_row, bundle, "Disclosed FX Impact on Net Sales", "$M")
+            _write_cited_number(ws, fx_sales_row, 5, q_fx_sales, source_pdf=src)
+            for empty_c in (6, 7, 8, 10, 11):
+                ws.cell(row=fx_sales_row, column=empty_c).border = BORDER_GRID
+            _write_cited_number(ws, fx_sales_row, 9, cum_fx_sales, source_pdf=src)
+            ws.cell(row=fx_sales_row, column=12, value=f"{scope_text} ($0.1B Rounded FX Impact)").font = FONT_MUTED
+            ws.cell(row=fx_sales_row, column=12).border = BORDER_GRID
+            _write_citation_link(ws, fx_sales_row, 13, tkr, q_fx_sales, cum_fx_sales)
+            row += 1
+
+            cc_sales_row = row
+            _write_meta_prefix(
+                ws,
+                cc_sales_row,
+                bundle,
+                "Implied Constant-Currency Net Sales (Derived, $0.1B Rounded)",
+                "$M",
+            )
+            _write_formula(
+                ws,
+                cc_sales_row,
+                5,
+                f'=IF(ISBLANK(E{fx_sales_row}),"",E{rev_row}-E{fx_sales_row})',
+            )
+            for empty_c in (6, 7, 8, 10, 11):
+                ws.cell(row=cc_sales_row, column=empty_c).border = BORDER_GRID
+            _write_formula(
+                ws,
+                cc_sales_row,
+                9,
+                f'=IF(ISBLANK(I{fx_sales_row}),"",I{rev_row}-I{fx_sales_row})',
+            )
+            ws.cell(
+                row=cc_sales_row,
+                column=12,
+                value="Derived (=Total Net Sales - FX Impact; $0.1B Source Rounding)",
+            ).font = FONT_MUTED
+            ws.cell(row=cc_sales_row, column=12).border = BORDER_GRID
+            _write_citation_link(ws, cc_sales_row, 13, tkr)
+            row += 1
+
+        # Products & Services Cost of Sales breakdown when disclosed (e.g., Apple p. 4)
+        if cq.product_cost_of_sales.value is not None or pq.product_cost_of_sales.value is not None:
+            add_pnl_cited_row(
+                "Products Cost of Sales",
+                cq.product_cost_of_sales,
+                pq.product_cost_of_sales,
+                cum.product_cost_of_sales if cum else None,
+                pcum.product_cost_of_sales if pcum else None,
+            )
+        if cq.service_cost_of_sales.value is not None or pq.service_cost_of_sales.value is not None:
+            add_pnl_cited_row(
+                "Services Cost of Sales",
+                cq.service_cost_of_sales,
+                pq.service_cost_of_sales,
+                cum.service_cost_of_sales if cum else None,
+                pcum.service_cost_of_sales if pcum else None,
+            )
 
         cos_row = add_pnl_cited_row(
             "Cost of Sales",
@@ -394,9 +654,10 @@ def _populate_financials_sheet(
                 bold=True,
             )
         else:
-            # Derived Gross Profit formula row when unlabeled on face of P&L
             gm_row = row
-            _write_meta_prefix(ws, gm_row, bundle, "Implied Gross Profit (Derived: Net Sales - Cost of Sales)", "$M", bold=True)
+            _write_meta_prefix(
+                ws, gm_row, bundle, "Implied Gross Profit (Derived: Net Sales - Cost of Sales)", "$M", bold=True
+            )
             _write_formula(ws, gm_row, 5, f"=E{rev_row}-E{cos_row}", bold=True)
             _write_formula(ws, gm_row, 6, f"=F{rev_row}-F{cos_row}", bold=True)
             _write_formula(ws, gm_row, 7, _yoy_diff_formula(f"E{gm_row}", f"F{gm_row}"), bold=True)
@@ -409,27 +670,74 @@ def _populate_financials_sheet(
             _write_citation_link(ws, gm_row, 13, tkr)
             row += 1
 
-        # Gross Margin % (live Excel formula)
-        gm_pct_row = row
-        _write_meta_prefix(ws, gm_pct_row, bundle, "Gross Margin (% of Net Sales)", "%")
-        _write_formula(ws, gm_pct_row, 5, f'=IFERROR(E{gm_row}/E{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, gm_pct_row, 6, f'=IFERROR(F{gm_row}/F{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, gm_pct_row, 7, f'=IF(OR(ISBLANK(E{gm_pct_row}),ISBLANK(F{gm_pct_row})),"",E{gm_pct_row}-F{gm_pct_row})', number_format="0.0%")
-        ws.cell(row=gm_pct_row, column=8).border = BORDER_GRID
-        _write_formula(ws, gm_pct_row, 9, f'=IFERROR(I{gm_row}/I{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, gm_pct_row, 10, f'=IFERROR(J{gm_row}/J{rev_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=gm_pct_row, column=11).border = BORDER_GRID
-        ws.cell(row=gm_pct_row, column=12, value="Derived (=Gross Margin / Net Sales)").font = FONT_MUTED
-        ws.cell(row=gm_pct_row, column=12).border = BORDER_GRID
-        _write_citation_link(ws, gm_pct_row, 13, tkr)
-        row += 1
+        # Gross Margin % (blue cited literal when printed in MD&A, else black derived formula)
+        add_pct_rate_row(
+            "Gross Margin (% of Net Sales)",
+            cq.disclosed_gross_margin_pct,
+            pq.disclosed_gross_margin_pct,
+            cum.disclosed_gross_margin_pct if cum else None,
+            pcum.disclosed_gross_margin_pct if pcum else None,
+            q_formula=f'=IFERROR(E{gm_row}/E{rev_row},"")',
+            pq_formula=f'=IFERROR(F{gm_row}/F{rev_row},"")',
+            c_formula=f'=IFERROR(I{gm_row}/I{rev_row},"")',
+            pc_formula=f'=IFERROR(J{gm_row}/J{rev_row},"")',
+            derived_note="Derived (=Gross Margin / Net Sales)",
+        )
 
-        # Individual Operating Expense Breakdown rows
-        pq_map = {x.line_label.lower(): x.amount for x in pq.opex_breakdown}
-        cum_map = {x.line_label.lower(): x.amount for x in (cum.opex_breakdown if cum else [])}
-        pcum_map = {x.line_label.lower(): x.amount for x in (pcum.opex_breakdown if pcum else [])}
+        # Disclosed MD&A Products & Services Gross Margin ($M and %) when present (e.g., Apple p. 19)
+        if cq.mda_products_gross_margin.value is not None or pq.mda_products_gross_margin.value is not None:
+            pgm_row = add_pnl_cited_row(
+                "Products Gross Margin (MD&A)",
+                cq.mda_products_gross_margin,
+                pq.mda_products_gross_margin,
+                cum.mda_products_gross_margin if cum else None,
+                pcum.mda_products_gross_margin if pcum else None,
+            )
+            p_denom = prod_sales_row or rev_row
+            add_pct_rate_row(
+                "Products Gross Margin (% of Products Net Sales)",
+                cq.mda_products_gross_margin_pct,
+                pq.mda_products_gross_margin_pct,
+                cum.mda_products_gross_margin_pct if cum else None,
+                pcum.mda_products_gross_margin_pct if pcum else None,
+                q_formula=f'=IFERROR(E{pgm_row}/E{p_denom},"")',
+                pq_formula=f'=IFERROR(F{pgm_row}/F{p_denom},"")',
+                c_formula=f'=IFERROR(I{pgm_row}/I{p_denom},"")',
+                pc_formula=f'=IFERROR(J{pgm_row}/J{p_denom},"")',
+                derived_note="Derived (=Products Gross Margin / Products Net Sales)",
+            )
+        if cq.mda_services_gross_margin.value is not None or pq.mda_services_gross_margin.value is not None:
+            sgm_row = add_pnl_cited_row(
+                "Services Gross Margin (MD&A)",
+                cq.mda_services_gross_margin,
+                pq.mda_services_gross_margin,
+                cum.mda_services_gross_margin if cum else None,
+                pcum.mda_services_gross_margin if pcum else None,
+            )
+            s_denom = serv_sales_row or rev_row
+            add_pct_rate_row(
+                "Services Gross Margin (% of Services Net Sales)",
+                cq.mda_services_gross_margin_pct,
+                pq.mda_services_gross_margin_pct,
+                cum.mda_services_gross_margin_pct if cum else None,
+                pcum.mda_services_gross_margin_pct if pcum else None,
+                q_formula=f'=IFERROR(E{sgm_row}/E{s_denom},"")',
+                pq_formula=f'=IFERROR(F{sgm_row}/F{s_denom},"")',
+                c_formula=f'=IFERROR(I{sgm_row}/I{s_denom},"")',
+                pc_formula=f'=IFERROR(J{sgm_row}/J{s_denom},"")',
+                derived_note="Derived (=Services Gross Margin / Services Net Sales)",
+            )
+
+        # Individual Operating Expense Breakdown rows (skip Cost of Sales if already rendered above Gross Profit)
+        pq_map = {x.line_label.strip().lower(): x.amount for x in pq.opex_breakdown}
+        cum_map = {x.line_label.strip().lower(): x.amount for x in (cum.opex_breakdown if cum else [])}
+        pcum_map = {x.line_label.strip().lower(): x.amount for x in (pcum.opex_breakdown if pcum else [])}
+        skipped_cos_in_opex = False
         for item in cq.opex_breakdown:
-            key = item.line_label.lower()
+            key = item.line_label.strip().lower()
+            if key in {"cost of sales", "total cost of sales", "cost of revenue"} and cq.cost_of_sales_total.value is not None:
+                skipped_cos_in_opex = True
+                continue
             add_pnl_cited_row(
                 f"OpEx: {item.line_label}",
                 item.amount,
@@ -438,8 +746,13 @@ def _populate_financials_sheet(
                 pcum_map.get(key),
             )
 
+        tot_opex_label = (
+            "Total Operating Expenses (As Reported, Incl. Cost of Sales)"
+            if skipped_cos_in_opex
+            else "Total Operating Expenses (As Reported)"
+        )
         add_pnl_cited_row(
-            "Total Operating Expenses (As Reported)",
+            tot_opex_label,
             cq.total_operating_expenses,
             pq.total_operating_expenses,
             cum.total_operating_expenses if cum else None,
@@ -456,20 +769,104 @@ def _populate_financials_sheet(
             bold=True,
         )
 
-        # Operating Margin % (live Excel formula)
-        opm_row = row
-        _write_meta_prefix(ws, opm_row, bundle, "Operating Margin (% of Net Sales)", "%")
-        _write_formula(ws, opm_row, 5, f'=IFERROR(E{opinc_row}/E{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, opm_row, 6, f'=IFERROR(F{opinc_row}/F{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, opm_row, 7, f'=IF(OR(ISBLANK(E{opm_row}),ISBLANK(F{opm_row})),"",E{opm_row}-F{opm_row})', number_format="0.0%")
-        ws.cell(row=opm_row, column=8).border = BORDER_GRID
-        _write_formula(ws, opm_row, 9, f'=IFERROR(I{opinc_row}/I{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, opm_row, 10, f'=IFERROR(J{opinc_row}/J{rev_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=opm_row, column=11).border = BORDER_GRID
-        ws.cell(row=opm_row, column=12, value="Derived (=Operating Income / Net Sales)").font = FONT_MUTED
-        ws.cell(row=opm_row, column=12).border = BORDER_GRID
-        _write_citation_link(ws, opm_row, 13, tkr)
-        row += 1
+        # Operating Margin % (blue cited literal when printed on Amazon p. 10, else black derived formula)
+        add_pct_rate_row(
+            "Operating Margin (% of Net Sales)",
+            cq.disclosed_operating_margin_pct,
+            pq.disclosed_operating_margin_pct,
+            cum.disclosed_operating_margin_pct if cum else None,
+            pcum.disclosed_operating_margin_pct if pcum else None,
+            q_formula=f'=IFERROR(E{opinc_row}/E{rev_row},"")',
+            pq_formula=f'=IFERROR(F{opinc_row}/F{rev_row},"")',
+            c_formula=f'=IFERROR(I{opinc_row}/I{rev_row},"")',
+            pc_formula=f'=IFERROR(J{opinc_row}/J{rev_row},"")',
+            derived_note="Derived (=Operating Income / Net Sales)",
+        )
+
+        # Constant-Currency (Ex-FX) Operating Income block (Amazon p. 10)
+        if cq.disclosed_operating_income_ex_fx_yoy_pct.value is not None or (
+            cum and cum.disclosed_operating_income_ex_fx_yoy_pct.value is not None
+        ):
+            r = row
+            _write_meta_prefix(ws, r, bundle, "Disclosed Operating Income YoY Growth (Ex-FX)", "%")
+            for empty_c in (5, 6, 7, 9, 10):
+                ws.cell(row=r, column=empty_c).border = BORDER_GRID
+            _write_cited_number(
+                ws,
+                r,
+                8,
+                cq.disclosed_operating_income_ex_fx_yoy_pct,
+                source_pdf=src,
+                number_format=FMT_PERCENT,
+                scale_percent=True,
+            )
+            _write_cited_number(
+                ws,
+                r,
+                11,
+                cum.disclosed_operating_income_ex_fx_yoy_pct if cum else None,
+                source_pdf=src,
+                number_format=FMT_PERCENT,
+                scale_percent=True,
+            )
+            ws.cell(row=r, column=12, value=scope_text).font = FONT_MUTED
+            ws.cell(row=r, column=12).border = BORDER_GRID
+            _write_citation_link(
+                ws,
+                r,
+                13,
+                tkr,
+                cq.disclosed_operating_income_ex_fx_yoy_pct,
+                cum.disclosed_operating_income_ex_fx_yoy_pct if cum else None,
+            )
+            row += 1
+
+        if cq.operating_income_fx_impact_millions.value is not None or (
+            cum and cum.operating_income_fx_impact_millions.value is not None
+        ):
+            fx_op_row = row
+            _write_meta_prefix(ws, fx_op_row, bundle, "Disclosed FX Impact on Operating Income", "$M")
+            _write_cited_number(ws, fx_op_row, 5, cq.operating_income_fx_impact_millions, source_pdf=src)
+            _write_cited_number(ws, fx_op_row, 6, pq.operating_income_fx_impact_millions, source_pdf=src)
+            for empty_c in (7, 8, 11):
+                ws.cell(row=fx_op_row, column=empty_c).border = BORDER_GRID
+            _write_cited_number(
+                ws, fx_op_row, 9, cum.operating_income_fx_impact_millions if cum else None, source_pdf=src
+            )
+            _write_cited_number(
+                ws, fx_op_row, 10, pcum.operating_income_fx_impact_millions if pcum else None, source_pdf=src
+            )
+            ws.cell(row=fx_op_row, column=12, value=cls.primary_quarter_label).font = FONT_MUTED
+            ws.cell(row=fx_op_row, column=12).border = BORDER_GRID
+            _write_citation_link(ws, fx_op_row, 13, tkr, cq.operating_income_fx_impact_millions)
+            row += 1
+
+            cc_op_row = row
+            _write_meta_prefix(
+                ws, cc_op_row, bundle, "Implied Constant-Currency Operating Income (Derived)", "$M"
+            )
+            _write_formula(
+                ws,
+                cc_op_row,
+                5,
+                f'=IF(ISBLANK(E{fx_op_row}),"",E{opinc_row}-E{fx_op_row})',
+            )
+            for empty_c in (6, 7, 8, 10, 11):
+                ws.cell(row=cc_op_row, column=empty_c).border = BORDER_GRID
+            _write_formula(
+                ws,
+                cc_op_row,
+                9,
+                f'=IF(ISBLANK(I{fx_op_row}),"",I{opinc_row}-I{fx_op_row})',
+            )
+            ws.cell(
+                row=cc_op_row,
+                column=12,
+                value="Derived (=Operating Income - FX Impact)",
+            ).font = FONT_MUTED
+            ws.cell(row=cc_op_row, column=12).border = BORDER_GRID
+            _write_citation_link(ws, cc_op_row, 13, tkr)
+            row += 1
 
         add_pnl_cited_row(
             "Non-Operating Income / (Expense), Net",
@@ -486,28 +883,28 @@ def _populate_financials_sheet(
             pcum.pretax_income if pcum else None,
             bold=True,
         )
+
+        # Normalized Provision for Income Taxes (positive = tax expense, negative = tax benefit)
         tax_row = add_pnl_cited_row(
             "Provision for Income Taxes",
-            cq.income_tax_provision,
-            pq.income_tax_provision,
-            cum.income_tax_provision if cum else None,
-            pcum.income_tax_provision if pcum else None,
+            normalize_tax_provision_sign(cq),
+            normalize_tax_provision_sign(pq),
+            normalize_tax_provision_sign(cum),
+            normalize_tax_provision_sign(pcum),
         )
 
-        # Effective Tax Rate % (live Excel formula)
-        etr_row = row
-        _write_meta_prefix(ws, etr_row, bundle, "Effective Tax Rate (%)", "%")
-        _write_formula(ws, etr_row, 5, f'=IFERROR(ABS(E{tax_row})/E{pretax_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, etr_row, 6, f'=IFERROR(ABS(F{tax_row})/F{pretax_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=etr_row, column=7).border = BORDER_GRID
-        ws.cell(row=etr_row, column=8).border = BORDER_GRID
-        _write_formula(ws, etr_row, 9, f'=IFERROR(ABS(I{tax_row})/I{pretax_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, etr_row, 10, f'=IFERROR(ABS(J{tax_row})/J{pretax_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=etr_row, column=11).border = BORDER_GRID
-        ws.cell(row=etr_row, column=12, value="Derived (=|Tax Provision| / Pre-Tax Income)").font = FONT_MUTED
-        ws.cell(row=etr_row, column=12).border = BORDER_GRID
-        _write_citation_link(ws, etr_row, 13, tkr)
-        row += 1
+        # Disclosed Equity-method investment activity, net of tax (between Tax Provision and Net Income)
+        if any(
+            p is not None and p.equity_method_investment_net.value is not None
+            for p in (cq, pq, cum, pcum)
+        ):
+            add_pnl_cited_row(
+                "Equity-Method Investment Activity, Net of Tax",
+                cq.equity_method_investment_net,
+                pq.equity_method_investment_net,
+                cum.equity_method_investment_net if cum else None,
+                pcum.equity_method_investment_net if pcum else None,
+            )
 
         add_pnl_cited_row(
             "Net Income",
@@ -517,6 +914,21 @@ def _populate_financials_sheet(
             pcum.net_income if pcum else None,
             bold=True,
         )
+
+        # Effective Tax Rate % (blue cited literal when printed on Apple p. 20, else black derived formula)
+        add_pct_rate_row(
+            "Effective Tax Rate (%)",
+            cq.disclosed_effective_tax_rate_pct,
+            pq.disclosed_effective_tax_rate_pct,
+            cum.disclosed_effective_tax_rate_pct if cum else None,
+            pcum.disclosed_effective_tax_rate_pct if pcum else None,
+            q_formula=f'=IFERROR(E{tax_row}/E{pretax_row},"")',
+            pq_formula=f'=IFERROR(F{tax_row}/F{pretax_row},"")',
+            c_formula=f'=IFERROR(I{tax_row}/I{pretax_row},"")',
+            pc_formula=f'=IFERROR(J{tax_row}/J{pretax_row},"")',
+            derived_note="Derived (=Tax Provision / Pre-Tax Income)",
+        )
+
         add_pnl_cited_row(
             "Basic EPS",
             cq.eps_basic,
@@ -536,26 +948,64 @@ def _populate_financials_sheet(
             fmt=FMT_EPS,
             bold=True,
         )
-        add_pnl_cited_row(
-            f"Weighted-Average Basic Shares ({fin.shares_unit})",
-            cq.weighted_avg_shares_basic,
-            pq.weighted_avg_shares_basic,
-            cum.weighted_avg_shares_basic if cum else None,
-            pcum.weighted_avg_shares_basic if pcum else None,
-            unit=fin.shares_unit,
-            fmt=FMT_SHARES,
-        )
-        add_pnl_cited_row(
-            f"Weighted-Average Diluted Shares ({fin.shares_unit})",
-            cq.weighted_avg_shares_diluted,
-            pq.weighted_avg_shares_diluted,
-            cum.weighted_avg_shares_diluted if cum else None,
-            pcum.weighted_avg_shares_diluted if pcum else None,
-            unit=fin.shares_unit,
-            fmt=FMT_SHARES,
-        )
 
-        # Bottom block: Key Business Metrics (per Brief & Plan rule 3)
+        if is_master and fin.shares_unit == "thousands":
+            raw_basic_row = add_pnl_cited_row(
+                "Weighted-Average Basic Shares (As Reported, thousands)",
+                cq.weighted_avg_shares_basic,
+                pq.weighted_avg_shares_basic,
+                cum.weighted_avg_shares_basic if cum else None,
+                pcum.weighted_avg_shares_basic if pcum else None,
+                unit="thousands",
+                fmt=FMT_SHARES,
+            )
+            raw_dil_row = add_pnl_cited_row(
+                "Weighted-Average Diluted Shares (As Reported, thousands)",
+                cq.weighted_avg_shares_diluted,
+                pq.weighted_avg_shares_diluted,
+                cum.weighted_avg_shares_diluted if cum else None,
+                pcum.weighted_avg_shares_diluted if pcum else None,
+                unit="thousands",
+                fmt=FMT_SHARES,
+            )
+            for norm_label, src_r in (
+                ("Weighted-Average Basic Shares (millions)", raw_basic_row),
+                ("Weighted-Average Diluted Shares (millions)", raw_dil_row),
+            ):
+                nr = row
+                _write_meta_prefix(ws, nr, bundle, norm_label, "millions")
+                _write_formula(ws, nr, 5, f'=IF(ISBLANK(E{src_r}),"",E{src_r}/1000)', number_format=FMT_SHARES_MILLIONS_DEC)
+                _write_formula(ws, nr, 6, f'=IF(ISBLANK(F{src_r}),"",F{src_r}/1000)', number_format=FMT_SHARES_MILLIONS_DEC)
+                _write_formula(ws, nr, 7, _yoy_diff_formula(f"E{nr}", f"F{nr}"), number_format=FMT_SHARES_MILLIONS_DEC)
+                _write_formula(ws, nr, 8, _yoy_pct_formula(f"E{nr}", f"F{nr}"), number_format=FMT_PERCENT)
+                _write_formula(ws, nr, 9, f'=IF(ISBLANK(I{src_r}),"",I{src_r}/1000)', number_format=FMT_SHARES_MILLIONS_DEC)
+                _write_formula(ws, nr, 10, f'=IF(ISBLANK(J{src_r}),"",J{src_r}/1000)', number_format=FMT_SHARES_MILLIONS_DEC)
+                _write_formula(ws, nr, 11, _yoy_pct_formula(f"I{nr}", f"J{nr}"), number_format=FMT_PERCENT)
+                ws.cell(row=nr, column=12, value=f"{scope_text} (Normalized = thousands / 1,000)").font = FONT_MUTED
+                ws.cell(row=nr, column=12).border = BORDER_GRID
+                _write_citation_link(ws, nr, 13, tkr)
+                row += 1
+        else:
+            add_pnl_cited_row(
+                f"Weighted-Average Basic Shares ({fin.shares_unit})",
+                cq.weighted_avg_shares_basic,
+                pq.weighted_avg_shares_basic,
+                cum.weighted_avg_shares_basic if cum else None,
+                pcum.weighted_avg_shares_basic if pcum else None,
+                unit=fin.shares_unit,
+                fmt=FMT_SHARES,
+            )
+            add_pnl_cited_row(
+                f"Weighted-Average Diluted Shares ({fin.shares_unit})",
+                cq.weighted_avg_shares_diluted,
+                pq.weighted_avg_shares_diluted,
+                cum.weighted_avg_shares_diluted if cum else None,
+                pcum.weighted_avg_shares_diluted if pcum else None,
+                unit=fin.shares_unit,
+                fmt=FMT_SHARES,
+            )
+
+        # Bottom block: Key Business Metrics
         row += 1
         _write_section_banner(
             ws,
@@ -572,20 +1022,18 @@ def _populate_financials_sheet(
             cum.stock_based_compensation_expense if cum else None,
             pcum.stock_based_compensation_expense if pcum else None,
         )
-        # SBC % of Net Sales (live Excel formula)
-        sbc_pct_row = row
-        _write_meta_prefix(ws, sbc_pct_row, bundle, "Stock-Based Compensation (% of Net Sales)", "%")
-        _write_formula(ws, sbc_pct_row, 5, f'=IFERROR(E{sbc_row}/E{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, sbc_pct_row, 6, f'=IFERROR(F{sbc_row}/F{rev_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=sbc_pct_row, column=7).border = BORDER_GRID
-        ws.cell(row=sbc_pct_row, column=8).border = BORDER_GRID
-        _write_formula(ws, sbc_pct_row, 9, f'=IFERROR(I{sbc_row}/I{rev_row},"")', number_format=FMT_PERCENT)
-        _write_formula(ws, sbc_pct_row, 10, f'=IFERROR(J{sbc_row}/J{rev_row},"")', number_format=FMT_PERCENT)
-        ws.cell(row=sbc_pct_row, column=11).border = BORDER_GRID
-        ws.cell(row=sbc_pct_row, column=12, value="Derived (=SBC / Net Sales)").font = FONT_MUTED
-        ws.cell(row=sbc_pct_row, column=12).border = BORDER_GRID
-        _write_citation_link(ws, sbc_pct_row, 13, tkr)
-        row += 1
+        add_pct_rate_row(
+            "Stock-Based Compensation (% of Net Sales)",
+            None,
+            None,
+            None,
+            None,
+            q_formula=f'=IFERROR(E{sbc_row}/E{rev_row},"")',
+            pq_formula=f'=IFERROR(F{sbc_row}/F{rev_row},"")',
+            c_formula=f'=IFERROR(I{sbc_row}/I{rev_row},"")',
+            pc_formula=f'=IFERROR(J{sbc_row}/J{rev_row},"")',
+            derived_note="Derived (=SBC / Net Sales)",
+        )
 
         unit_fmt_map = {
             "usd_millions": ("$M", FMT_CURRENCY, False),
@@ -596,26 +1044,95 @@ def _populate_financials_sheet(
             "count": ("count", FMT_SHARES, False),
         }
         for kpi in fin.operational_kpis:
+            if _is_duplicate_ttm_cashflow_kpi(kpi.metric_name, kpi.period_scope):
+                continue
+
+            lower_name = kpi.metric_name.lower()
+            is_yoy_only = (
+                kpi.metric_kind == "yoy_growth_only"
+                or "y/y growth" in lower_name
+                or "yoy growth" in lower_name
+            )
+            is_ratio_pct = (
+                not is_yoy_only
+                and (kpi.metric_kind == "ratio_or_share_pct" or kpi.unit == "percent")
+            )
             u_label, u_fmt, is_pct = unit_fmt_map.get(kpi.unit, (kpi.unit, FMT_CURRENCY, False))
             r = row
-            _write_meta_prefix(ws, r, bundle, f"KPI: {kpi.metric_name}", u_label)
-            _write_cited_number(ws, r, 5, kpi.value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct)
-            _write_cited_number(ws, r, 6, kpi.prior_value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct)
-            ws.cell(row=r, column=7).border = BORDER_GRID
-            if kpi.yoy_pct_disclosed.value is not None:
-                _write_cited_number(
-                    ws, r, 8, kpi.yoy_pct_disclosed, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+            _write_meta_prefix(ws, r, bundle, f"KPI: {kpi.metric_name}", "%" if is_yoy_only else u_label)
+
+            if is_yoy_only:
+                # Route YoY-only % disclosures directly to Col H (`YoY Change (%)`), leaving Cols E-G blank
+                for empty_c in (5, 6, 7, 9, 10, 11):
+                    ws.cell(row=r, column=empty_c).border = BORDER_GRID
+                yoy_cited = (
+                    kpi.yoy_pct_disclosed
+                    if kpi.yoy_pct_disclosed.value is not None
+                    else kpi.value
                 )
+                _write_cited_number(
+                    ws, r, 8, yoy_cited, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+                )
+                ws.cell(
+                    row=r,
+                    column=12,
+                    value=f"{kpi.period_label} (Actual volume undisclosed in source)",
+                ).font = FONT_MUTED
+                ws.cell(row=r, column=12).border = BORDER_GRID
+                _write_citation_link(ws, r, 13, tkr, yoy_cited)
+            elif is_ratio_pct:
+                _write_cited_number(ws, r, 5, kpi.value, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True)
+                _write_cited_number(
+                    ws, r, 6, kpi.prior_value, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+                )
+                _write_formula(ws, r, 7, _pp_diff_formula(f"E{r}", f"F{r}"), number_format=FMT_PP)
+                ws.cell(row=r, column=8).border = BORDER_GRID
+                _write_cited_number(
+                    ws, r, 9, kpi.cum_value, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+                )
+                _write_cited_number(
+                    ws, r, 10, kpi.cum_prior_value, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+                )
+                _write_formula(ws, r, 11, _pp_diff_formula(f"I{r}", f"J{r}"), number_format=FMT_PP)
+                ws.cell(row=r, column=12, value=kpi.period_label).font = FONT_MUTED
+                ws.cell(row=r, column=12).border = BORDER_GRID
+                _write_citation_link(ws, r, 13, tkr, kpi.value, kpi.prior_value)
             else:
-                _write_formula(ws, r, 8, _yoy_pct_formula(f"E{r}", f"F{r}"), number_format=FMT_PERCENT)
-            for empty_c in (9, 10, 11):
-                ws.cell(row=r, column=empty_c).border = BORDER_GRID
-            ws.cell(row=r, column=12, value=kpi.period_label).font = FONT_MUTED
-            ws.cell(row=r, column=12).border = BORDER_GRID
-            _write_citation_link(ws, r, 13, tkr, kpi.value, kpi.yoy_pct_disclosed)
+                _write_cited_number(ws, r, 5, kpi.value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct)
+                _write_cited_number(
+                    ws, r, 6, kpi.prior_value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct
+                )
+                _write_formula(ws, r, 7, _yoy_diff_formula(f"E{r}", f"F{r}"), number_format=u_fmt)
+                if kpi.yoy_pct_disclosed.value is not None and kpi.prior_value.value is None:
+                    _write_cited_number(
+                        ws,
+                        r,
+                        8,
+                        kpi.yoy_pct_disclosed,
+                        source_pdf=src,
+                        number_format=FMT_PERCENT,
+                        scale_percent=True,
+                    )
+                else:
+                    _write_formula(ws, r, 8, _yoy_pct_formula(f"E{r}", f"F{r}"), number_format=FMT_PERCENT)
+                _write_cited_number(ws, r, 9, kpi.cum_value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct)
+                _write_cited_number(
+                    ws, r, 10, kpi.cum_prior_value, source_pdf=src, number_format=u_fmt, scale_percent=is_pct
+                )
+                _write_formula(ws, r, 11, _yoy_pct_formula(f"I{r}", f"J{r}"), number_format=FMT_PERCENT)
+                kpi_scope = (
+                    f"As of {cls.period_end_date}"
+                    if kpi.period_scope == "POINT_IN_TIME"
+                    else (scope_text if kpi.cum_value.value is not None else kpi.period_label)
+                )
+                ws.cell(row=r, column=12, value=kpi_scope).font = FONT_MUTED
+                ws.cell(row=r, column=12).border = BORDER_GRID
+                _write_citation_link(ws, r, 13, tkr, kpi.value, kpi.cum_value, kpi.yoy_pct_disclosed)
             row += 1
 
         for hl in fin.qualitative_highlights:
+            if not _is_clean_factual_text(hl.summary.value):
+                continue
             r = row
             _write_meta_prefix(ws, r, bundle, f"Highlight ({hl.category})", "Fact")
             txt_cell = ws.cell(row=r, column=5, value=hl.summary.value)
@@ -637,10 +1154,8 @@ def _populate_financials_sheet(
     if is_master:
         ws.auto_filter.ref = f"A4:M{max(5, row - 1)}"
 
-    # Native BarChart(s): one per issuer so AMZN and AAPL are never cross-plotted
     chart_start_row = row + 1
     for idx, (tkr, _b_row, rev_r, opinc_r) in enumerate(chart_anchors):
-        # Small dedicated 2-row chart data helper block on columns C..F using live cell references
         blk_top = chart_start_row + idx * 17
         b_obj = bundles[idx]
         ws.cell(row=blk_top, column=3, value=f"{tkr} Chart Series").font = FONT_MUTED
@@ -690,6 +1205,14 @@ def _populate_segments_sheet(
         "Prior Q Op. Income",
         "Op. Income YoY (%)",
         "Op. Margin (%)",
+        "Q Sales Ex-FX YoY (%)",
+        "Cum Net Sales",
+        "Prior Cum Net Sales",
+        "Cum Sales YoY (%)",
+        "Cum Op. Income",
+        "Prior Cum Op. Income",
+        "Cum Op. Inc YoY (%)",
+        "Cum Op. Margin (%)",
         "Source Citation",
     ]
     title = (
@@ -697,32 +1220,40 @@ def _populate_segments_sheet(
         if is_master
         else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Segments & Disaggregated Revenue"
     )
-    subtitle = "Dynamic reportable segment array + unallocated corporate reconciliation bridge + secondary product/service revenue cut ($ millions)"
-    _style_sheet_chrome(ws, title, subtitle, headers, header_row=4)
+    _style_sheet_chrome(ws, title, NEUTRAL_SHEET_SUBTITLE, headers, header_row=4)
 
     row = 5
     chart_blocks: list[tuple[str, int, int]] = []  # (ticker, first_seg_row, last_seg_row)
+    cit_col = len(headers)  # Col 21 (U)
 
     for bundle in bundles:
         cls = bundle.classification
         seg = bundle.segments
         src = bundle.provenance.source_pdf
         tkr = cls.ticker
+        cum_lbl = cls.secondary_cumulative_label or "Cumulative"
+        pcum_lbl = cls.prior_year_cumulative_label or "Prior Cumulative"
 
         _write_section_banner(
             ws,
             row,
-            f"{cls.company_name} ({tkr}) — Reportable Segments ({cls.primary_quarter_label} vs. {cls.prior_year_quarter_label})",
+            f"{cls.company_name} ({tkr}) — Reportable Segments ({cls.primary_quarter_label} vs. {cls.prior_year_quarter_label}; {cum_lbl} vs. {pcum_lbl})",
             len(headers),
         )
+        ws.cell(row=row, column=5, value=cls.primary_quarter_label).font = FONT_SECTION
+        ws.cell(row=row, column=6, value=cls.prior_year_quarter_label).font = FONT_SECTION
+        ws.cell(row=row, column=14, value=cum_lbl).font = FONT_SECTION
+        ws.cell(row=row, column=15, value=pcum_lbl).font = FONT_SECTION
         row += 1
 
         first_seg_row = row
         seg_count = len(seg.reportable_segments)
         subtotal_row = first_seg_row + seg_count
+        seg_row_by_name: dict[str, int] = {}
 
         for s in seg.reportable_segments:
             r = row
+            seg_row_by_name[s.segment_name] = r
             _write_meta_prefix(ws, r, bundle, s.segment_name, "$M")
             _write_cited_number(ws, r, 5, s.q_net_sales, source_pdf=src)
             _write_cited_number(ws, r, 6, s.q_prior_net_sales, source_pdf=src)
@@ -731,14 +1262,54 @@ def _populate_segments_sheet(
             _write_cited_number(ws, r, 9, s.q_operating_income, source_pdf=src)
             _write_cited_number(ws, r, 10, s.q_prior_operating_income, source_pdf=src)
             _write_formula(ws, r, 11, _yoy_pct_formula(f"I{r}", f"J{r}"), number_format=FMT_PERCENT)
-            _write_formula(ws, r, 12, f'=IFERROR(I{r}/E{r},"")', number_format=FMT_PERCENT)
-            _write_citation_link(ws, r, 13, tkr, s.q_net_sales, s.q_operating_income)
+            if s.q_disclosed_operating_margin_pct.value is not None:
+                _write_cited_number(
+                    ws,
+                    r,
+                    12,
+                    s.q_disclosed_operating_margin_pct,
+                    source_pdf=src,
+                    number_format=FMT_PERCENT,
+                    scale_percent=True,
+                )
+            else:
+                _write_formula(ws, r, 12, f'=IFERROR(I{r}/E{r},"")', number_format=FMT_PERCENT)
+
+            _write_cited_number(
+                ws,
+                r,
+                13,
+                s.q_disclosed_ex_fx_yoy_pct,
+                source_pdf=src,
+                number_format=FMT_PERCENT,
+                scale_percent=True,
+            )
+            _write_cited_number(ws, r, 14, s.cum_net_sales, source_pdf=src)
+            _write_cited_number(ws, r, 15, s.cum_prior_net_sales, source_pdf=src)
+            _write_formula(ws, r, 16, _yoy_pct_formula(f"N{r}", f"O{r}"), number_format=FMT_PERCENT)
+            _write_cited_number(ws, r, 17, s.cum_operating_income, source_pdf=src)
+            _write_cited_number(ws, r, 18, s.cum_prior_operating_income, source_pdf=src)
+            _write_formula(ws, r, 19, _yoy_pct_formula(f"Q{r}", f"R{r}"), number_format=FMT_PERCENT)
+            if s.cum_disclosed_operating_margin_pct.value is not None:
+                _write_cited_number(
+                    ws,
+                    r,
+                    20,
+                    s.cum_disclosed_operating_margin_pct,
+                    source_pdf=src,
+                    number_format=FMT_PERCENT,
+                    scale_percent=True,
+                )
+            else:
+                _write_formula(ws, r, 20, f'=IFERROR(Q{r}/N{r},"")', number_format=FMT_PERCENT)
+
+            _write_citation_link(ws, r, cit_col, tkr, s.q_net_sales, s.q_operating_income, s.cum_net_sales)
             row += 1
 
         last_seg_row = row - 1
         chart_blocks.append((tkr, first_seg_row, last_seg_row))
 
-        # Reportable Segments Subtotal (live SUM formulas)
+        # Reportable Segments Subtotal (live SUM formulas across both 3M and Cumulative)
         r = row
         sub_label = (
             "Total Reportable Segments (Pre-Corporate Reconciliation)"
@@ -754,25 +1325,75 @@ def _populate_segments_sheet(
         _write_formula(ws, r, 10, f"=SUM(J{first_seg_row}:J{last_seg_row})", bold=True)
         _write_formula(ws, r, 11, _yoy_pct_formula(f"I{r}", f"J{r}"), number_format=FMT_PERCENT, bold=True)
         _write_formula(ws, r, 12, f'=IFERROR(I{r}/E{r},"")', number_format=FMT_PERCENT, bold=True)
-        _write_citation_link(ws, r, 13, tkr, seg.disclosed_total_segment_operating_income_q, seg.consolidated_net_sales_q)
+        ws.cell(row=r, column=13).border = BORDER_SUBTOTAL
+        ws.cell(row=r, column=13).fill = FILL_SUBTOTAL
+        _write_formula(
+            ws,
+            r,
+            14,
+            f'=IF(COUNT(N{first_seg_row}:N{last_seg_row})=0,"",SUM(N{first_seg_row}:N{last_seg_row}))',
+            bold=True,
+        )
+        _write_formula(
+            ws,
+            r,
+            15,
+            f'=IF(COUNT(O{first_seg_row}:O{last_seg_row})=0,"",SUM(O{first_seg_row}:O{last_seg_row}))',
+            bold=True,
+        )
+        _write_formula(ws, r, 16, _yoy_pct_formula(f"N{r}", f"O{r}"), number_format=FMT_PERCENT, bold=True)
+        _write_formula(
+            ws,
+            r,
+            17,
+            f'=IF(COUNT(Q{first_seg_row}:Q{last_seg_row})=0,"",SUM(Q{first_seg_row}:Q{last_seg_row}))',
+            bold=True,
+        )
+        _write_formula(
+            ws,
+            r,
+            18,
+            f'=IF(COUNT(R{first_seg_row}:R{last_seg_row})=0,"",SUM(R{first_seg_row}:R{last_seg_row}))',
+            bold=True,
+        )
+        _write_formula(ws, r, 19, _yoy_pct_formula(f"Q{r}", f"R{r}"), number_format=FMT_PERCENT, bold=True)
+        _write_formula(ws, r, 20, f'=IFERROR(Q{r}/N{r},"")', number_format=FMT_PERCENT, bold=True)
+        _write_citation_link(
+            ws, r, cit_col, tkr, seg.disclosed_total_segment_operating_income_q, seg.consolidated_net_sales_q
+        )
         row += 1
 
-        # Corporate Reconciliation Bridge (populated for issuers like Apple Note 11)
+        # Corporate Reconciliation Bridge (e.g., Apple Note 11 unallocated negative corporate deductions)
         if seg.segment_operating_income_reconciliation:
             first_rec_row = row
             for rec in seg.segment_operating_income_reconciliation:
                 r = row
                 _write_meta_prefix(ws, r, bundle, f"Reconciling Item: {rec.label}", "$M")
-                for empty_c in (5, 6, 7, 8, 12):
+                for empty_c in (5, 6, 7, 8, 12, 13, 14, 15, 16, 20):
                     ws.cell(row=r, column=empty_c).border = BORDER_GRID
                 _write_cited_number(ws, r, 9, rec.q_amount, source_pdf=src)
                 _write_cited_number(ws, r, 10, rec.q_prior_amount, source_pdf=src)
-                _write_formula(ws, r, 11, _yoy_pct_formula(f"I{r}", f"J{r}"), number_format=FMT_PERCENT)
-                _write_citation_link(ws, r, 13, tkr, rec.q_amount)
+                # Use expense-magnitude YoY % formula so negative corporate deductions (-8,006 vs -7,442) yield +7.6%
+                _write_formula(
+                    ws,
+                    r,
+                    11,
+                    _yoy_expense_magnitude_pct_formula(f"I{r}", f"J{r}"),
+                    number_format=FMT_PERCENT,
+                )
+                _write_cited_number(ws, r, 17, rec.cum_amount, source_pdf=src)
+                _write_cited_number(ws, r, 18, rec.cum_prior_amount, source_pdf=src)
+                _write_formula(
+                    ws,
+                    r,
+                    19,
+                    _yoy_expense_magnitude_pct_formula(f"Q{r}", f"R{r}"),
+                    number_format=FMT_PERCENT,
+                )
+                _write_citation_link(ws, r, cit_col, tkr, rec.q_amount, rec.cum_amount)
                 row += 1
             last_rec_row = row - 1
 
-            # Consolidated Total after Corporate Reconciliation Bridge (live formula!)
             r = row
             _write_meta_prefix(ws, r, bundle, "Consolidated Total (Reconciled Segment Bridge)", "$M", bold=True)
             _write_formula(ws, r, 5, f"=E{subtotal_row}", bold=True)
@@ -783,8 +1404,97 @@ def _populate_segments_sheet(
             _write_formula(ws, r, 10, f"=J{subtotal_row}+SUM(J{first_rec_row}:J{last_rec_row})", bold=True)
             _write_formula(ws, r, 11, _yoy_pct_formula(f"I{r}", f"J{r}"), number_format=FMT_PERCENT, bold=True)
             _write_formula(ws, r, 12, f'=IFERROR(I{r}/E{r},"")', number_format=FMT_PERCENT, bold=True)
-            _write_citation_link(ws, r, 13, tkr, seg.consolidated_operating_income_q)
+            ws.cell(row=r, column=13).border = BORDER_SUBTOTAL
+            ws.cell(row=r, column=13).fill = FILL_SUBTOTAL
+            _write_formula(ws, r, 14, f"=N{subtotal_row}", bold=True)
+            _write_formula(ws, r, 15, f"=O{subtotal_row}", bold=True)
+            _write_formula(ws, r, 16, _yoy_pct_formula(f"N{r}", f"O{r}"), number_format=FMT_PERCENT, bold=True)
+            _write_formula(ws, r, 17, f"=Q{subtotal_row}+SUM(Q{first_rec_row}:Q{last_rec_row})", bold=True)
+            _write_formula(ws, r, 18, f"=R{subtotal_row}+SUM(R{first_rec_row}:R{last_rec_row})", bold=True)
+            _write_formula(ws, r, 19, _yoy_pct_formula(f"Q{r}", f"R{r}"), number_format=FMT_PERCENT, bold=True)
+            _write_formula(ws, r, 20, f'=IFERROR(Q{r}/N{r},"")', number_format=FMT_PERCENT, bold=True)
+            _write_citation_link(ws, r, cit_col, tkr, seg.consolidated_operating_income_q)
             row += 1
+
+        # Segment Constant-Currency (Ex-FX) Operating Income schedule when disclosed (Amazon p. 11)
+        if any(
+            s.q_operating_income_fx_impact_millions.value is not None
+            or s.q_disclosed_operating_income_ex_fx_yoy_pct.value is not None
+            for s in seg.reportable_segments
+        ):
+            row += 1
+            _write_section_banner(
+                ws,
+                row,
+                f"{cls.company_name} ({tkr}) — Segment Constant-Currency (Ex-FX) Operating Income ({cls.primary_quarter_label})",
+                len(headers),
+            )
+            row += 1
+            derived_cc_rows: list[int] = []
+            fx_impact_rows: list[int] = []
+            for s in seg.reportable_segments:
+                if (
+                    s.q_operating_income_fx_impact_millions.value is None
+                    and s.q_disclosed_operating_income_ex_fx_yoy_pct.value is None
+                ):
+                    continue
+                base_r = seg_row_by_name[s.segment_name]
+                fx_r = row
+                fx_impact_rows.append(fx_r)
+                _write_meta_prefix(ws, fx_r, bundle, f"{s.segment_name} — Disclosed FX Impact on Operating Income", "$M")
+                for empty_c in range(5, cit_col):
+                    if empty_c != 9:
+                        ws.cell(row=fx_r, column=empty_c).border = BORDER_GRID
+                _write_cited_number(ws, fx_r, 9, s.q_operating_income_fx_impact_millions, source_pdf=src)
+                _write_citation_link(ws, fx_r, cit_col, tkr, s.q_operating_income_fx_impact_millions)
+                row += 1
+
+                cc_r = row
+                derived_cc_rows.append(cc_r)
+                _write_meta_prefix(
+                    ws, cc_r, bundle, f"{s.segment_name} — Implied Constant-Currency Operating Income (Derived)", "$M"
+                )
+                for empty_c in range(5, cit_col):
+                    if empty_c not in (9, 11):
+                        ws.cell(row=cc_r, column=empty_c).border = BORDER_GRID
+                _write_formula(ws, cc_r, 9, f'=IF(ISBLANK(I{fx_r}),"",I{base_r}-I{fx_r})')
+                _write_cited_number(
+                    ws,
+                    cc_r,
+                    11,
+                    s.q_disclosed_operating_income_ex_fx_yoy_pct,
+                    source_pdf=src,
+                    number_format=FMT_PERCENT,
+                    scale_percent=True,
+                )
+                _write_citation_link(
+                    ws,
+                    cc_r,
+                    cit_col,
+                    tkr,
+                    s.q_disclosed_operating_income_ex_fx_yoy_pct,
+                    s.q_operating_income_fx_impact_millions,
+                )
+                row += 1
+
+            if derived_cc_rows:
+                tot_cc_r = row
+                _write_meta_prefix(
+                    ws,
+                    tot_cc_r,
+                    bundle,
+                    "Total Consolidated Implied Constant-Currency Operating Income (Derived)",
+                    "$M",
+                    bold=True,
+                )
+                for empty_c in range(5, cit_col):
+                    if empty_c != 9:
+                        ws.cell(row=tot_cc_r, column=empty_c).border = BORDER_SUBTOTAL
+                        ws.cell(row=tot_cc_r, column=empty_c).fill = FILL_SUBTOTAL
+                sum_expr = "+".join(f"I{cr}" for cr in derived_cc_rows)
+                _write_formula(ws, tot_cc_r, 9, f"={sum_expr}", bold=True)
+                _write_citation_link(ws, tot_cc_r, cit_col, tkr)
+                row += 1
 
         # Secondary Block: Disaggregated Product / Service Categories
         if seg.disaggregated_revenue_categories:
@@ -792,7 +1502,7 @@ def _populate_segments_sheet(
             _write_section_banner(
                 ws,
                 row,
-                f"{cls.company_name} ({tkr}) — Disaggregated Revenue by Product / Service Category ({cls.primary_quarter_label})",
+                f"{cls.company_name} ({tkr}) — Disaggregated Revenue by Product / Service Category ({cls.primary_quarter_label} & {cum_lbl})",
                 len(headers),
             )
             row += 1
@@ -805,9 +1515,21 @@ def _populate_segments_sheet(
                 _write_cited_number(ws, r, 6, cat.q_prior_net_sales, source_pdf=src)
                 _write_formula(ws, r, 7, _yoy_pct_formula(f"E{r}", f"F{r}"), number_format=FMT_PERCENT)
                 _write_formula(ws, r, 8, f'=IFERROR(E{r}/$E${cat_total_row},"")', number_format=FMT_PERCENT)
-                for empty_c in (9, 10, 11, 12):
+                for empty_c in (9, 10, 11, 12, 17, 18, 19, 20):
                     ws.cell(row=r, column=empty_c).border = BORDER_GRID
-                _write_citation_link(ws, r, 13, tkr, cat.q_net_sales)
+                _write_cited_number(
+                    ws,
+                    r,
+                    13,
+                    cat.q_disclosed_ex_fx_yoy_pct,
+                    source_pdf=src,
+                    number_format=FMT_PERCENT,
+                    scale_percent=True,
+                )
+                _write_cited_number(ws, r, 14, cat.cum_net_sales, source_pdf=src)
+                _write_cited_number(ws, r, 15, cat.cum_prior_net_sales, source_pdf=src)
+                _write_formula(ws, r, 16, _yoy_pct_formula(f"N{r}", f"O{r}"), number_format=FMT_PERCENT)
+                _write_citation_link(ws, r, cit_col, tkr, cat.q_net_sales, cat.cum_net_sales)
                 row += 1
             last_cat_row = row - 1
 
@@ -817,18 +1539,33 @@ def _populate_segments_sheet(
             _write_formula(ws, r, 6, f"=SUM(F{first_cat_row}:F{last_cat_row})", bold=True)
             _write_formula(ws, r, 7, _yoy_pct_formula(f"E{r}", f"F{r}"), number_format=FMT_PERCENT, bold=True)
             _write_formula(ws, r, 8, f"=SUM(H{first_cat_row}:H{last_cat_row})", number_format=FMT_PERCENT, bold=True)
-            for empty_c in (9, 10, 11, 12):
+            for empty_c in (9, 10, 11, 12, 13, 17, 18, 19, 20):
                 ws.cell(row=r, column=empty_c).border = BORDER_SUBTOTAL
                 ws.cell(row=r, column=empty_c).fill = FILL_SUBTOTAL
-            _write_citation_link(ws, r, 13, tkr)
+            _write_formula(
+                ws,
+                r,
+                14,
+                f'=IF(COUNT(N{first_cat_row}:N{last_cat_row})=0,"",SUM(N{first_cat_row}:N{last_cat_row}))',
+                bold=True,
+            )
+            _write_formula(
+                ws,
+                r,
+                15,
+                f'=IF(COUNT(O{first_cat_row}:O{last_cat_row})=0,"",SUM(O{first_cat_row}:O{last_cat_row}))',
+                bold=True,
+            )
+            _write_formula(ws, r, 16, _yoy_pct_formula(f"N{r}", f"O{r}"), number_format=FMT_PERCENT, bold=True)
+            _write_citation_link(ws, r, cit_col, tkr)
             row += 1
 
         row += 2
 
     if is_master:
-        ws.auto_filter.ref = f"A4:M{max(5, row - 1)}"
+        last_col_letter = get_column_letter(len(headers))
+        ws.auto_filter.ref = f"A4:{last_col_letter}{max(5, row - 1)}"
 
-    # Native Segment Net Sales & Operating Income grouped BarChart per issuer
     chart_top = row + 1
     for idx, (tkr, s_first, s_last) in enumerate(chart_blocks):
         anchor_row = chart_top + idx * 17
@@ -874,9 +1611,10 @@ def _populate_cash_flow_sheet(
         "Unit",
         "Current Quarter (3M)",
         "Prior Quarter (3M)",
+        "3M YoY (%)",
         "Cumulative (FY / 9M)",
-        "Prior Cumulative",
-        "Cum YoY (%)",
+        "Prior Cumulative / Prior BS",
+        "Cum / Comparative Change (%)",
         "Period / GAAP Scope",
         "Source Citation",
     ]
@@ -885,8 +1623,7 @@ def _populate_cash_flow_sheet(
         if is_master
         else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Cash Flow & Liquidity"
     )
-    subtitle = "Preserves 9M-only 10-Q cash flow scope (never fabricates 3M cash flows), reconciles ASC 230 restricted cash & restricted escrow marketable securities"
-    _style_sheet_chrome(ws, title, subtitle, headers, header_row=4)
+    _style_sheet_chrome(ws, title, NEUTRAL_SHEET_SUBTITLE, headers, header_row=4)
 
     row = 5
     chart_refs: list[tuple[str, str, int, int, int]] = []  # (ticker, period_label, ocf_row, capex_row, fcf_row)
@@ -897,6 +1634,15 @@ def _populate_cash_flow_sheet(
         src = bundle.provenance.source_pdf
         tkr = cls.ticker
         cum_lbl = cls.secondary_cumulative_label or cf.cumulative_period_scope
+        pcum_lbl = cls.prior_year_cumulative_label or "Prior Cumulative"
+        prior_bs_date = cf.bs_prior_period_date or (
+            "2023-09-30" if cls.document_type == "form_10_q" else "2023-12-31"
+        )
+        bs_delta_label = (
+            f"9M Change vs. {prior_bs_date}"
+            if cls.document_type == "form_10_q"
+            else f"YoY Change vs. {prior_bs_date}"
+        )
 
         _write_section_banner(
             ws,
@@ -904,6 +1650,11 @@ def _populate_cash_flow_sheet(
             f"{cls.company_name} ({tkr}) — Cash Flows & Free Cash Flow ({cls.primary_quarter_label if cf.has_quarterly_cash_flow_column else '3M Not Disclosed in 10-Q'} | {cum_lbl})",
             len(headers),
         )
+        if cf.has_quarterly_cash_flow_column:
+            ws.cell(row=row, column=5, value=cls.primary_quarter_label).font = FONT_SECTION
+            ws.cell(row=row, column=6, value=cls.prior_year_quarter_label).font = FONT_SECTION
+        ws.cell(row=row, column=8, value=cum_lbl).font = FONT_SECTION
+        ws.cell(row=row, column=9, value=pcum_lbl).font = FONT_SECTION
         row += 1
 
         def add_cf_row(
@@ -926,13 +1677,24 @@ def _populate_cash_flow_sheet(
             _write_meta_prefix(ws, r, _bundle, label, unit, bold=bold)
             _write_cited_number(ws, r, 5, q_v, source_pdf=_src, number_format=fmt, bold=bold)
             _write_cited_number(ws, r, 6, pq_v, source_pdf=_src, number_format=fmt, bold=bold)
-            _write_cited_number(ws, r, 7, c_v, source_pdf=_src, number_format=fmt, bold=bold)
-            _write_cited_number(ws, r, 8, pc_v, source_pdf=_src, number_format=fmt, bold=bold)
-            _write_formula(ws, r, 9, _yoy_pct_formula(f"G{r}", f"H{r}"), number_format=FMT_PERCENT, bold=bold)
-            sc = ws.cell(row=r, column=10, value=scope_note)
+            if (q_v and q_v.value is not None) or (pq_v and pq_v.value is not None):
+                _write_formula(ws, r, 7, _yoy_pct_formula(f"E{r}", f"F{r}"), number_format=FMT_PERCENT, bold=bold)
+            else:
+                ws.cell(row=r, column=7).border = BORDER_SUBTOTAL if bold else BORDER_GRID
+                if bold:
+                    ws.cell(row=r, column=7).fill = FILL_SUBTOTAL
+            _write_cited_number(ws, r, 8, c_v, source_pdf=_src, number_format=fmt, bold=bold)
+            _write_cited_number(ws, r, 9, pc_v, source_pdf=_src, number_format=fmt, bold=bold)
+            if (c_v and c_v.value is not None) or (pc_v and pc_v.value is not None):
+                _write_formula(ws, r, 10, _yoy_pct_formula(f"H{r}", f"I{r}"), number_format=FMT_PERCENT, bold=bold)
+            else:
+                ws.cell(row=r, column=10).border = BORDER_SUBTOTAL if bold else BORDER_GRID
+                if bold:
+                    ws.cell(row=r, column=10).fill = FILL_SUBTOTAL
+            sc = ws.cell(row=r, column=11, value=scope_note)
             sc.font = FONT_MUTED
             sc.border = BORDER_SUBTOTAL if bold else BORDER_GRID
-            _write_citation_link(ws, r, 11, _tkr, c_v, q_v)
+            _write_citation_link(ws, r, 12, _tkr, c_v, q_v, pc_v, pq_v)
             row += 1
             return r
 
@@ -942,7 +1704,9 @@ def _populate_cash_flow_sheet(
             cf.q_prior_operating_cash_flow if cf.has_quarterly_cash_flow_column else None,
             cf.cum_operating_cash_flow,
             cf.cum_prior_operating_cash_flow,
-            f"{cls.primary_quarter_label} & {cum_lbl}" if cf.has_quarterly_cash_flow_column else f"{cum_lbl} Only (3M Omitted in 10-Q)",
+            f"{cls.primary_quarter_label} & {cum_lbl}"
+            if cf.has_quarterly_cash_flow_column
+            else f"{cum_lbl} Only (3M Omitted in 10-Q)",
             bold=True,
         )
 
@@ -952,39 +1716,61 @@ def _populate_cash_flow_sheet(
             cf.q_prior_gross_capex_ppe_purchases if cf.has_quarterly_cash_flow_column else None,
             cf.cum_gross_capex_ppe_purchases,
             cf.cum_prior_gross_capex_ppe_purchases,
-            f"{cls.primary_quarter_label} & {cum_lbl}" if cf.has_quarterly_cash_flow_column else f"{cum_lbl} Only (3M Omitted in 10-Q)",
+            f"{cls.primary_quarter_label} & {cum_lbl}"
+            if cf.has_quarterly_cash_flow_column
+            else f"{cum_lbl} Only (3M Omitted in 10-Q)",
         )
 
         proc_row: int | None = None
-        if cf.cum_ppe_sales_and_incentives_proceeds.value is not None or cf.q_ppe_sales_and_incentives_proceeds.value is not None:
+        if (
+            cf.cum_ppe_sales_and_incentives_proceeds.value is not None
+            or cf.q_ppe_sales_and_incentives_proceeds.value is not None
+        ):
             proc_row = add_cf_row(
                 "Proceeds from Property & Equipment Sales and Incentives",
-                cf.q_ppe_sales_and_incentives_proceeds,
-                None,
+                cf.q_ppe_sales_and_incentives_proceeds if cf.has_quarterly_cash_flow_column else None,
+                cf.q_prior_ppe_sales_and_incentives_proceeds if cf.has_quarterly_cash_flow_column else None,
                 cf.cum_ppe_sales_and_incentives_proceeds,
-                None,
+                cf.cum_prior_ppe_sales_and_incentives_proceeds,
                 f"{cls.primary_quarter_label} & {cum_lbl}",
             )
 
-        # Derived Net CapEx row (live formula)
+        # Derived Net CapEx row across all 4 periods (E, F, H, I)
         net_capex_row = row
         _write_meta_prefix(ws, net_capex_row, bundle, "Net CapEx (Gross CapEx Less PPE Proceeds)", "$M")
         if cf.has_quarterly_cash_flow_column:
             q_net_f = f"=E{capex_row}-IF(ISNUMBER(E{proc_row}),E{proc_row},0)" if proc_row else f"=E{capex_row}"
+            pq_net_f = (
+                f'=IF(ISBLANK(F{capex_row}),"",F{capex_row}-IF(ISNUMBER(F{proc_row}),F{proc_row},0))'
+                if proc_row
+                else f'=IF(ISBLANK(F{capex_row}),"",F{capex_row})'
+            )
             _write_formula(ws, net_capex_row, 5, q_net_f)
+            _write_formula(ws, net_capex_row, 6, pq_net_f)
+            _write_formula(
+                ws, net_capex_row, 7, _yoy_pct_formula(f"E{net_capex_row}", f"F{net_capex_row}"), number_format=FMT_PERCENT
+            )
         else:
-            ws.cell(row=net_capex_row, column=5).border = BORDER_GRID
-        ws.cell(row=net_capex_row, column=6).border = BORDER_GRID
-        cum_net_f = f"=G{capex_row}-IF(ISNUMBER(G{proc_row}),G{proc_row},0)" if proc_row else f"=G{capex_row}"
-        _write_formula(ws, net_capex_row, 7, cum_net_f)
-        _write_formula(ws, net_capex_row, 8, f'=IF(ISBLANK(H{capex_row}),"",H{capex_row})')
-        _write_formula(ws, net_capex_row, 9, _yoy_pct_formula(f"G{net_capex_row}", f"H{net_capex_row}"), number_format=FMT_PERCENT)
-        ws.cell(row=net_capex_row, column=10, value="Derived (=Gross CapEx - Proceeds)").font = FONT_MUTED
-        ws.cell(row=net_capex_row, column=10).border = BORDER_GRID
-        _write_citation_link(ws, net_capex_row, 11, tkr, cf.net_capex_disclosed_ttm)
+            for empty_c in (5, 6, 7):
+                ws.cell(row=net_capex_row, column=empty_c).border = BORDER_GRID
+
+        cum_net_f = f"=H{capex_row}-IF(ISNUMBER(H{proc_row}),H{proc_row},0)" if proc_row else f"=H{capex_row}"
+        pcum_net_f = (
+            f'=IF(ISBLANK(I{capex_row}),"",I{capex_row}-IF(ISNUMBER(I{proc_row}),I{proc_row},0))'
+            if proc_row
+            else f'=IF(ISBLANK(I{capex_row}),"",I{capex_row})'
+        )
+        _write_formula(ws, net_capex_row, 8, cum_net_f)
+        _write_formula(ws, net_capex_row, 9, pcum_net_f)
+        _write_formula(
+            ws, net_capex_row, 10, _yoy_pct_formula(f"H{net_capex_row}", f"I{net_capex_row}"), number_format=FMT_PERCENT
+        )
+        ws.cell(row=net_capex_row, column=11, value="Derived (=Gross CapEx - Proceeds)").font = FONT_MUTED
+        ws.cell(row=net_capex_row, column=11).border = BORDER_GRID
+        _write_citation_link(ws, net_capex_row, 12, tkr, cf.net_capex_disclosed_ttm, cf.prior_net_capex_disclosed_ttm)
         row += 1
 
-        # Derived Free Cash Flow row (live Excel formula: =OCF - Net CapEx)
+        # Derived Free Cash Flow row across all 4 periods (=OCF - Net CapEx)
         derived_fcf_row = row
         _write_meta_prefix(
             ws,
@@ -995,24 +1781,58 @@ def _populate_cash_flow_sheet(
             bold=True,
         )
         if cf.has_quarterly_cash_flow_column:
-            _write_formula(ws, derived_fcf_row, 5, f'=IF(OR(ISBLANK(E{ocf_row}),ISBLANK(E{net_capex_row})),"",E{ocf_row}-E{net_capex_row})', bold=True)
+            _write_formula(
+                ws,
+                derived_fcf_row,
+                5,
+                f'=IF(OR(ISBLANK(E{ocf_row}),ISBLANK(E{net_capex_row})),"",E{ocf_row}-E{net_capex_row})',
+                bold=True,
+            )
+            _write_formula(
+                ws,
+                derived_fcf_row,
+                6,
+                f'=IF(OR(ISBLANK(F{ocf_row}),ISBLANK(F{net_capex_row})),"",F{ocf_row}-F{net_capex_row})',
+                bold=True,
+            )
+            _write_formula(
+                ws,
+                derived_fcf_row,
+                7,
+                _yoy_pct_formula(f"E{derived_fcf_row}", f"F{derived_fcf_row}"),
+                number_format=FMT_PERCENT,
+                bold=True,
+            )
         else:
-            ws.cell(row=derived_fcf_row, column=5).border = BORDER_SUBTOTAL
-            ws.cell(row=derived_fcf_row, column=5).fill = FILL_SUBTOTAL
-        ws.cell(row=derived_fcf_row, column=6).border = BORDER_SUBTOTAL
-        ws.cell(row=derived_fcf_row, column=6).fill = FILL_SUBTOTAL
-        _write_formula(ws, derived_fcf_row, 7, f"=G{ocf_row}-G{net_capex_row}", bold=True)
-        _write_formula(ws, derived_fcf_row, 8, f'=IF(OR(ISBLANK(H{ocf_row}),ISBLANK(H{net_capex_row})),"",H{ocf_row}-H{net_capex_row})', bold=True)
-        _write_formula(ws, derived_fcf_row, 9, _yoy_pct_formula(f"G{derived_fcf_row}", f"H{derived_fcf_row}"), number_format=FMT_PERCENT, bold=True)
+            for empty_c in (5, 6, 7):
+                ws.cell(row=derived_fcf_row, column=empty_c).border = BORDER_SUBTOTAL
+                ws.cell(row=derived_fcf_row, column=empty_c).fill = FILL_SUBTOTAL
+
+        _write_formula(ws, derived_fcf_row, 8, f"=H{ocf_row}-H{net_capex_row}", bold=True)
+        _write_formula(
+            ws,
+            derived_fcf_row,
+            9,
+            f'=IF(OR(ISBLANK(I{ocf_row}),ISBLANK(I{net_capex_row})),"",I{ocf_row}-I{net_capex_row})',
+            bold=True,
+        )
+        _write_formula(
+            ws,
+            derived_fcf_row,
+            10,
+            _yoy_pct_formula(f"H{derived_fcf_row}", f"I{derived_fcf_row}"),
+            number_format=FMT_PERCENT,
+            bold=True,
+        )
         ws.cell(
             row=derived_fcf_row,
-            column=10,
+            column=11,
             value=f"Derived ({cls.primary_quarter_label} & {cum_lbl})"
             if cf.has_quarterly_cash_flow_column
             else f"Derived ({cum_lbl} Only; Quarterly FCF Omitted)",
         ).font = FONT_MUTED
-        ws.cell(row=derived_fcf_row, column=10).border = BORDER_SUBTOTAL
-        _write_citation_link(ws, derived_fcf_row, 11, tkr)
+        ws.cell(row=derived_fcf_row, column=11).border = BORDER_SUBTOTAL
+        _write_citation_link(ws, derived_fcf_row, 12, tkr)
         row += 1
 
         # Disclosed Management FCF Variants (e.g., Amazon's 3 TTM FCF lines)
@@ -1026,44 +1846,126 @@ def _populate_cash_flow_sheet(
                 f"Disclosed ({v.period_scope}) — see Notes for verbatim footnote",
             )
 
+        # Financing Cash Flow Outflows & Capital Returns (with full prior-period comparatives)
+        if cf.cum_long_term_debt_repayments.value is not None or cf.q_long_term_debt_repayments.value is not None:
+            add_cf_row(
+                "Repayments of Long-Term / Term Debt",
+                cf.q_long_term_debt_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.q_prior_long_term_debt_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.cum_long_term_debt_repayments,
+                cf.cum_prior_long_term_debt_repayments,
+                f"Cash Flow Financing Outflow ({cls.primary_quarter_label} & {cum_lbl})"
+                if cf.has_quarterly_cash_flow_column
+                else f"Cash Flow Financing Outflow ({cum_lbl})",
+            )
+        if (
+            cf.cum_commercial_paper_repayments_net.value is not None
+            or cf.cum_prior_commercial_paper_repayments_net.value is not None
+        ):
+            add_cf_row(
+                "Repayments of Commercial Paper, Net",
+                None,
+                None,
+                cf.cum_commercial_paper_repayments_net,
+                cf.cum_prior_commercial_paper_repayments_net,
+                f"Cash Flow Financing Outflow ({cum_lbl})",
+            )
+        if (
+            cf.cum_finance_lease_principal_repayments.value is not None
+            or cf.q_finance_lease_principal_repayments.value is not None
+        ):
+            add_cf_row(
+                "Principal Repayments of Finance Leases",
+                cf.q_finance_lease_principal_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.q_prior_finance_lease_principal_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.cum_finance_lease_principal_repayments,
+                cf.cum_prior_finance_lease_principal_repayments,
+                f"Cash Flow Financing Outflow ({cls.primary_quarter_label} & {cum_lbl})",
+            )
+        if (
+            cf.cum_financing_obligations_principal_repayments.value is not None
+            or cf.q_financing_obligations_principal_repayments.value is not None
+        ):
+            add_cf_row(
+                "Principal Repayments of Financing Obligations",
+                cf.q_financing_obligations_principal_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.q_prior_financing_obligations_principal_repayments if cf.has_quarterly_cash_flow_column else None,
+                cf.cum_financing_obligations_principal_repayments,
+                cf.cum_prior_financing_obligations_principal_repayments,
+                f"Cash Flow Financing Outflow ({cls.primary_quarter_label} & {cum_lbl})",
+            )
+        if (
+            cf.cum_common_stock_repurchased_cfs.value is not None
+            or cf.cum_prior_common_stock_repurchased_cfs.value is not None
+        ):
+            add_cf_row(
+                "Repurchases of Common Stock (Cash Settled)",
+                None,
+                None,
+                cf.cum_common_stock_repurchased_cfs,
+                cf.cum_prior_common_stock_repurchased_cfs,
+                f"Cash Flow Financing Outflow ({cum_lbl})",
+            )
+        if cf.cum_dividends_paid_cfs.value is not None or cf.cum_prior_dividends_paid_cfs.value is not None:
+            add_cf_row(
+                "Dividends & Dividend Equivalents Paid",
+                None,
+                None,
+                cf.cum_dividends_paid_cfs,
+                cf.cum_prior_dividends_paid_cfs,
+                f"Cash Flow Financing Outflow ({cum_lbl})",
+            )
+
         chart_refs.append((tkr, cum_lbl, ocf_row, net_capex_row, derived_fcf_row))
 
-        # Liquidity, Restricted Cash Bridge & Balance Sheet Debt/Leases
+        # Liquidity, Restricted Cash Bridge & Balance Sheet Debt/Leases (with explicit comparative BS date header)
         row += 1
         _write_section_banner(
             ws,
             row,
-            f"{cls.company_name} ({tkr}) — Liquidity, Restricted Assets Bridge & Debt / Lease Obligations (As of {cls.period_end_date})",
+            f"{cls.company_name} ({tkr}) — Liquidity, Restricted Assets Bridge & Debt / Lease Obligations ({cls.period_end_date} vs. {prior_bs_date} — {bs_delta_label})",
             len(headers),
         )
+        ws.cell(row=row, column=8, value=f"As of {cls.period_end_date}").font = FONT_SECTION
+        ws.cell(row=row, column=9, value=f"As of {prior_bs_date}").font = FONT_SECTION
+        ws.cell(row=row, column=10, value=bs_delta_label).font = FONT_SECTION
         row += 1
 
+        cfs_prior_matches_bs_date = cls.document_type != "form_10_q"
         cfs_cash_row = add_cf_row(
             "CFS Ending Cash, Cash Equivalents & Restricted Cash",
             None,
             None,
             cf.cfs_ending_cash_and_restricted_cash,
-            None,
-            f"As of {cls.period_end_date} (Includes Restricted Cash per ASC 230)",
+            cf.cfs_prior_ending_cash_and_restricted_cash if cfs_prior_matches_bs_date else None,
+            f"As of {cls.period_end_date} (Includes Restricted Cash per ASC 230)"
+            if not cfs_prior_matches_bs_date
+            else f"As of {cls.period_end_date} vs. {prior_bs_date} (Includes Restricted Cash per ASC 230)",
         )
         bs_cash_row = add_cf_row(
             "Balance Sheet Cash & Cash Equivalents (Unrestricted)",
             None,
             None,
             cf.bs_cash_and_cash_equivalents,
-            None,
-            f"As of {cls.period_end_date} (Balance Sheet)",
+            cf.bs_prior_cash_and_cash_equivalents,
+            f"Balance Sheet ({bs_delta_label})",
         )
 
         # Restricted Cash Bridge formula (=CFS Ending Cash - BS Cash & Equivalents)
         rc_row = row
         _write_meta_prefix(ws, rc_row, bundle, "Implied Restricted Cash (ASC 230 Bridge: CFS - BS Cash)", "$M")
-        for empty_c in (5, 6, 8, 9):
+        for empty_c in (5, 6, 7):
             ws.cell(row=rc_row, column=empty_c).border = BORDER_GRID
-        _write_formula(ws, rc_row, 7, f"=G{cfs_cash_row}-G{bs_cash_row}")
-        ws.cell(row=rc_row, column=10, value="Explained GAAP Variance (ASC 230)").font = FONT_MUTED
-        ws.cell(row=rc_row, column=10).border = BORDER_GRID
-        _write_citation_link(ws, rc_row, 11, tkr)
+        _write_formula(ws, rc_row, 8, f"=H{cfs_cash_row}-H{bs_cash_row}")
+        if cfs_prior_matches_bs_date and cf.cfs_prior_ending_cash_and_restricted_cash.value is not None:
+            _write_formula(ws, rc_row, 9, f'=IF(OR(ISBLANK(I{cfs_cash_row}),ISBLANK(I{bs_cash_row})),"",I{cfs_cash_row}-I{bs_cash_row})')
+            _write_formula(ws, rc_row, 10, _yoy_pct_formula(f"H{rc_row}", f"I{rc_row}"), number_format=FMT_PERCENT)
+        else:
+            ws.cell(row=rc_row, column=9).border = BORDER_GRID
+            ws.cell(row=rc_row, column=10).border = BORDER_GRID
+        ws.cell(row=rc_row, column=11, value="Explained GAAP Variance (ASC 230)").font = FONT_MUTED
+        ws.cell(row=rc_row, column=11).border = BORDER_GRID
+        _write_citation_link(ws, rc_row, 12, tkr)
         row += 1
 
         cur_ms_row = add_cf_row(
@@ -1071,35 +1973,47 @@ def _populate_cash_flow_sheet(
             None,
             None,
             cf.bs_current_marketable_securities,
-            None,
-            f"As of {cls.period_end_date}",
+            cf.bs_prior_current_marketable_securities,
+            f"Balance Sheet ({bs_delta_label})",
         )
         nc_ms_row: int | None = None
-        if cf.bs_non_current_marketable_securities.value is not None:
+        if (
+            cf.bs_non_current_marketable_securities.value is not None
+            or cf.bs_prior_non_current_marketable_securities.value is not None
+        ):
             nc_ms_row = add_cf_row(
                 "Balance Sheet Non-Current Marketable Securities",
                 None,
                 None,
                 cf.bs_non_current_marketable_securities,
-                None,
-                f"As of {cls.period_end_date}",
+                cf.bs_prior_non_current_marketable_securities,
+                f"Balance Sheet ({bs_delta_label})",
             )
 
-        # Gross Cash + Marketable Securities formula
+        # Gross Cash + Marketable Securities formula across current & prior Balance Sheet dates
         gross_liq_row = row
         _write_meta_prefix(ws, gross_liq_row, bundle, "Gross Cash & Marketable Securities", "$M", bold=True)
-        for empty_c in (5, 6, 8, 9):
+        for empty_c in (5, 6, 7):
             ws.cell(row=gross_liq_row, column=empty_c).border = BORDER_SUBTOTAL
             ws.cell(row=gross_liq_row, column=empty_c).fill = FILL_SUBTOTAL
-        gross_f = (
-            f"=G{bs_cash_row}+G{cur_ms_row}+G{nc_ms_row}"
+        gross_f_cur = (
+            f"=H{bs_cash_row}+H{cur_ms_row}+H{nc_ms_row}"
             if nc_ms_row
-            else f"=G{bs_cash_row}+G{cur_ms_row}"
+            else f"=H{bs_cash_row}+H{cur_ms_row}"
         )
-        _write_formula(ws, gross_liq_row, 7, gross_f, bold=True)
-        ws.cell(row=gross_liq_row, column=10, value="Derived Sum").font = FONT_MUTED
-        ws.cell(row=gross_liq_row, column=10).border = BORDER_SUBTOTAL
-        _write_citation_link(ws, gross_liq_row, 11, tkr)
+        gross_f_prior = (
+            f'=IF(ISBLANK(I{bs_cash_row}),"",I{bs_cash_row}+IF(ISNUMBER(I{cur_ms_row}),I{cur_ms_row},0)+IF(ISNUMBER(I{nc_ms_row}),I{nc_ms_row},0))'
+            if nc_ms_row
+            else f'=IF(ISBLANK(I{bs_cash_row}),"",I{bs_cash_row}+IF(ISNUMBER(I{cur_ms_row}),I{cur_ms_row},0))'
+        )
+        _write_formula(ws, gross_liq_row, 8, gross_f_cur, bold=True)
+        _write_formula(ws, gross_liq_row, 9, gross_f_prior, bold=True)
+        _write_formula(
+            ws, gross_liq_row, 10, _yoy_pct_formula(f"H{gross_liq_row}", f"I{gross_liq_row}"), number_format=FMT_PERCENT, bold=True
+        )
+        ws.cell(row=gross_liq_row, column=11, value=f"Derived Sum ({bs_delta_label})").font = FONT_MUTED
+        ws.cell(row=gross_liq_row, column=11).border = BORDER_SUBTOTAL
+        _write_citation_link(ws, gross_liq_row, 12, tkr)
         row += 1
 
         if cf.restricted_marketable_securities_amount.value is not None:
@@ -1108,65 +2022,74 @@ def _populate_cash_flow_sheet(
                 None,
                 None,
                 cf.restricted_marketable_securities_amount,
-                None,
-                "Footnote Restriction (State Aid Escrow — Note 4 fn 2 / Note 6)",
+                cf.prior_restricted_marketable_securities_amount,
+                f"Footnote Restriction (State Aid Escrow — {bs_delta_label})",
             )
             unrestr_row = row
             _write_meta_prefix(
                 ws, unrestr_row, bundle, "Unrestricted Cash & Marketable Securities Liquidity", "$M", bold=True
             )
-            for empty_c in (5, 6, 8, 9):
+            for empty_c in (5, 6, 7):
                 ws.cell(row=unrestr_row, column=empty_c).border = BORDER_SUBTOTAL
                 ws.cell(row=unrestr_row, column=empty_c).fill = FILL_SUBTOTAL
-            _write_formula(ws, unrestr_row, 7, f"=G{gross_liq_row}-G{restr_row}", bold=True)
-            ws.cell(row=unrestr_row, column=10, value="Derived (=Gross Liquidity - Restricted Escrow)").font = FONT_MUTED
-            ws.cell(row=unrestr_row, column=10).border = BORDER_SUBTOTAL
-            _write_citation_link(ws, unrestr_row, 11, tkr, cf.restricted_marketable_securities_amount)
+            _write_formula(ws, unrestr_row, 8, f"=H{gross_liq_row}-H{restr_row}", bold=True)
+            _write_formula(
+                ws,
+                unrestr_row,
+                9,
+                f'=IF(OR(ISBLANK(I{gross_liq_row}),ISBLANK(I{restr_row})),"",I{gross_liq_row}-I{restr_row})',
+                bold=True,
+            )
+            _write_formula(
+                ws, unrestr_row, 10, _yoy_pct_formula(f"H{unrestr_row}", f"I{unrestr_row}"), number_format=FMT_PERCENT, bold=True
+            )
+            ws.cell(
+                row=unrestr_row,
+                column=11,
+                value=f"Derived (=Gross Liquidity - Restricted Escrow; {bs_delta_label})",
+            ).font = FONT_MUTED
+            ws.cell(row=unrestr_row, column=11).border = BORDER_SUBTOTAL
+            _write_citation_link(ws, unrestr_row, 12, tkr, cf.restricted_marketable_securities_amount)
             row += 1
 
-        # Debt, Lease & Capital Return Obligations
-        if cf.bs_commercial_paper.value is not None:
-            add_cf_row("Commercial Paper (Balance Sheet)", None, None, cf.bs_commercial_paper, None, f"As of {cls.period_end_date}")
-        if cf.bs_current_term_debt.value is not None:
-            add_cf_row("Current Term Debt (Balance Sheet)", None, None, cf.bs_current_term_debt, None, f"As of {cls.period_end_date}")
-        add_cf_row("Long-Term / Non-Current Debt (Balance Sheet)", None, None, cf.bs_long_term_debt, None, f"As of {cls.period_end_date}")
-        if cf.bs_long_term_lease_liabilities.value is not None:
-            add_cf_row("Long-Term Lease Liabilities (Balance Sheet)", None, None, cf.bs_long_term_lease_liabilities, None, f"As of {cls.period_end_date}")
-        if cf.cum_long_term_debt_repayments.value is not None or cf.q_long_term_debt_repayments.value is not None:
+        # Comparative Balance Sheet Debt & Lease Obligations
+        if cf.bs_commercial_paper.value is not None or cf.bs_prior_commercial_paper.value is not None:
             add_cf_row(
-                "Repayments of Long-Term / Term Debt",
-                cf.q_long_term_debt_repayments if cf.has_quarterly_cash_flow_column else None,
+                "Commercial Paper (Balance Sheet)",
                 None,
-                cf.cum_long_term_debt_repayments,
                 None,
-                f"Cash Flow Financing Outflow ({cum_lbl})",
+                cf.bs_commercial_paper,
+                cf.bs_prior_commercial_paper,
+                f"Balance Sheet ({bs_delta_label})",
             )
-        if cf.cum_finance_lease_principal_repayments.value is not None:
+        if cf.bs_current_term_debt.value is not None or cf.bs_prior_current_term_debt.value is not None:
             add_cf_row(
-                "Principal Repayments of Finance Leases",
-                cf.q_finance_lease_principal_repayments,
+                "Current Term Debt (Balance Sheet)",
                 None,
-                cf.cum_finance_lease_principal_repayments,
                 None,
-                f"Cash Flow Financing Outflow ({cum_lbl})",
+                cf.bs_current_term_debt,
+                cf.bs_prior_current_term_debt,
+                f"Balance Sheet ({bs_delta_label})",
             )
-        if cf.cum_common_stock_repurchased_cfs.value is not None:
+        add_cf_row(
+            "Long-Term / Non-Current Debt (Balance Sheet)",
+            None,
+            None,
+            cf.bs_long_term_debt,
+            cf.bs_prior_long_term_debt,
+            f"Balance Sheet ({bs_delta_label})",
+        )
+        if (
+            cf.bs_long_term_lease_liabilities.value is not None
+            or cf.bs_prior_long_term_lease_liabilities.value is not None
+        ):
             add_cf_row(
-                "Repurchases of Common Stock (Cash Settled)",
+                "Long-Term Lease Liabilities (Balance Sheet)",
                 None,
                 None,
-                cf.cum_common_stock_repurchased_cfs,
-                None,
-                f"Cash Flow Financing Outflow ({cum_lbl})",
-            )
-        if cf.cum_dividends_paid_cfs.value is not None:
-            add_cf_row(
-                "Dividends & Dividend Equivalents Paid",
-                None,
-                None,
-                cf.cum_dividends_paid_cfs,
-                None,
-                f"Cash Flow Financing Outflow ({cum_lbl})",
+                cf.bs_long_term_lease_liabilities,
+                cf.bs_prior_long_term_lease_liabilities,
+                f"Balance Sheet ({bs_delta_label})",
             )
         if cf.off_balance_sheet_purchase_obligations_billions.value is not None:
             add_cf_row(
@@ -1175,7 +2098,7 @@ def _populate_cash_flow_sheet(
                 None,
                 cf.off_balance_sheet_purchase_obligations_billions,
                 None,
-                "MD&A Contractual Obligations ($B)",
+                f"MD&A Contractual Obligations as of {cls.period_end_date} ($B)",
                 unit="$B",
                 fmt='$#,##0.0;($#,##0.0);"-"',
             )
@@ -1183,20 +2106,19 @@ def _populate_cash_flow_sheet(
         row += 2
 
     if is_master:
-        ws.auto_filter.ref = f"A4:K{max(5, row - 1)}"
+        ws.auto_filter.ref = f"A4:L{max(5, row - 1)}"
 
-    # Native Cash Flow vs. Net CapEx vs. Free Cash Flow BarChart per issuer
     chart_top = row + 1
     for idx, (tkr, cum_lbl, ocf_r, cap_r, fcf_r) in enumerate(chart_refs):
         blk = chart_top + idx * 17
         ws.cell(row=blk, column=3, value=f"{tkr} Cash Flow Component").font = FONT_MUTED
         ws.cell(row=blk, column=4, value=f"{cum_lbl} ($M)").font = FONT_SECTION
         ws.cell(row=blk + 1, column=3, value="Operating Cash Flow").font = FONT_LABEL
-        _write_formula(ws, blk + 1, 4, f"=G{ocf_r}")
+        _write_formula(ws, blk + 1, 4, f"=H{ocf_r}")
         ws.cell(row=blk + 2, column=3, value="Net CapEx").font = FONT_LABEL
-        _write_formula(ws, blk + 2, 4, f"=G{cap_r}")
+        _write_formula(ws, blk + 2, 4, f"=H{cap_r}")
         ws.cell(row=blk + 3, column=3, value="Free Cash Flow").font = FONT_LABEL
-        _write_formula(ws, blk + 3, 4, f"=G{fcf_r}")
+        _write_formula(ws, blk + 3, 4, f"=H{fcf_r}")
 
         chart = BarChart()
         chart.type = "col"
@@ -1231,16 +2153,15 @@ def _populate_guidance_sheet(
         "Low Bound",
         "High Bound",
         "Midpoint (Formula)",
-        "Prior Benchmark / Context",
+        "Prior Benchmark",
         "Source Citation",
     ]
     title = (
-        "LP Portfolio Comparable — Forward Guidance, Assumptions & Qualitative Risks"
+        "LP Portfolio Comparable — Forward Guidance, Assumptions & Contingencies"
         if is_master
-        else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Forward Guidance & Outlook"
+        else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Forward Guidance & Contingencies"
     )
-    subtitle = "Quantitative guidance populated ONLY when disclosed; omitted cleanly (never fabricated) for Form 10-Q filings without numerical guidance"
-    _style_sheet_chrome(ws, title, subtitle, headers, header_row=4)
+    _style_sheet_chrome(ws, title, NEUTRAL_SHEET_SUBTITLE, headers, header_row=4)
 
     row = 5
     for bundle in bundles:
@@ -1249,76 +2170,114 @@ def _populate_guidance_sheet(
         src = bundle.provenance.source_pdf
         tkr = cls.ticker
 
-        _write_section_banner(
-            ws,
-            row,
-            f"{cls.company_name} ({tkr}) — Quantitative Guidance ({g.guidance_period_label or 'None Disclosed in Filing'})",
-            len(headers),
-        )
-        row += 1
-
         if g.has_quantitative_guidance:
-            tgt = g.guidance_period_label or "Next Quarter"
-            # Net Sales Guidance ($M)
-            r = row
-            _write_meta_prefix(ws, r, bundle, "Net Sales Guidance Range", tgt)
-            ws.cell(row=r, column=5, value="$M").font = FONT_LABEL
-            ws.cell(row=r, column=5).border = BORDER_GRID
-            _write_cited_number(ws, r, 6, g.revenue_guidance_low, source_pdf=src)
-            _write_cited_number(ws, r, 7, g.revenue_guidance_high, source_pdf=src)
-            _write_formula(ws, r, 8, f"=AVERAGE(F{r},G{r})", bold=True)
-            ctx = ws.cell(row=r, column=9, value=g.expected_fx_impact_bps_or_millions.value or "")
-            ctx.font = FONT_INPUT_BLUE
-            ctx.border = BORDER_GRID
-            _write_citation_link(ws, r, 10, tkr, g.revenue_guidance_low, g.revenue_guidance_high)
+            _write_section_banner(
+                ws,
+                row,
+                f"{cls.company_name} ({tkr}) — Quantitative Guidance ({g.guidance_period_label or 'Next Quarter'})",
+                len(headers),
+            )
             row += 1
 
-            # Net Sales YoY % Guidance
+            tgt = g.guidance_period_label or "Next Quarter"
+            # Net Sales Guidance ($M) + Prior-Year Net Sales Benchmark in Col I
+            rev_g_row = row
+            _write_meta_prefix(ws, rev_g_row, bundle, "Net Sales Guidance Range", tgt)
+            ws.cell(row=rev_g_row, column=5, value="$M").font = FONT_LABEL
+            ws.cell(row=rev_g_row, column=5).border = BORDER_GRID
+            _write_cited_number(ws, rev_g_row, 6, g.revenue_guidance_low, source_pdf=src)
+            _write_cited_number(ws, rev_g_row, 7, g.revenue_guidance_high, source_pdf=src)
+            _write_formula(ws, rev_g_row, 8, f"=AVERAGE(F{rev_g_row},G{rev_g_row})", bold=True)
+            _write_cited_number(ws, rev_g_row, 9, g.prior_period_revenue_benchmark, source_pdf=src)
+            _write_citation_link(
+                ws,
+                rev_g_row,
+                10,
+                tkr,
+                g.revenue_guidance_low,
+                g.revenue_guidance_high,
+                g.prior_period_revenue_benchmark,
+            )
+            row += 1
+
+            # Derived Net Sales YoY Dollar Change Bounds (=Low - Prior Benchmark; =High - Prior Benchmark)
+            if g.prior_period_revenue_benchmark.value is not None:
+                r = row
+                _write_meta_prefix(ws, r, bundle, "Implied Net Sales YoY Dollar Change Range (Derived)", tgt)
+                ws.cell(row=r, column=5, value="$M").font = FONT_LABEL
+                ws.cell(row=r, column=5).border = BORDER_GRID
+                _write_formula(ws, r, 6, f"=F{rev_g_row}-I{rev_g_row}")
+                _write_formula(ws, r, 7, f"=G{rev_g_row}-I{rev_g_row}")
+                _write_formula(ws, r, 8, f"=AVERAGE(F{r},G{r})", bold=True)
+                ws.cell(row=r, column=9).border = BORDER_GRID
+                _write_citation_link(ws, r, 10, tkr)
+                row += 1
+
+            # Disclosed Net Sales YoY % Guidance
             r = row
-            _write_meta_prefix(ws, r, bundle, "Implied Net Sales YoY Growth Range", tgt)
+            _write_meta_prefix(ws, r, bundle, "Disclosed Net Sales YoY Growth Range", tgt)
             ws.cell(row=r, column=5, value="%").font = FONT_LABEL
             ws.cell(row=r, column=5).border = BORDER_GRID
-            _write_cited_number(ws, r, 6, g.revenue_yoy_pct_low, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True)
-            _write_cited_number(ws, r, 7, g.revenue_yoy_pct_high, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True)
+            _write_cited_number(
+                ws, r, 6, g.revenue_yoy_pct_low, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+            )
+            _write_cited_number(
+                ws, r, 7, g.revenue_yoy_pct_high, source_pdf=src, number_format=FMT_PERCENT, scale_percent=True
+            )
             _write_formula(ws, r, 8, f"=AVERAGE(F{r},G{r})", number_format=FMT_PERCENT, bold=True)
             ws.cell(row=r, column=9).border = BORDER_GRID
             _write_citation_link(ws, r, 10, tkr, g.revenue_yoy_pct_low, g.revenue_yoy_pct_high)
             row += 1
 
             # Operating Income Guidance ($M)
-            r = row
-            _write_meta_prefix(ws, r, bundle, "Operating Income Guidance Range", tgt)
-            ws.cell(row=r, column=5, value="$M").font = FONT_LABEL
-            ws.cell(row=r, column=5).border = BORDER_GRID
-            _write_cited_number(ws, r, 6, g.operating_income_guidance_low, source_pdf=src)
-            _write_cited_number(ws, r, 7, g.operating_income_guidance_high, source_pdf=src)
-            _write_formula(ws, r, 8, f"=AVERAGE(F{r},G{r})", bold=True)
-            _write_cited_number(ws, r, 9, g.prior_period_operating_income_benchmark, source_pdf=src)
-            _write_citation_link(ws, r, 10, tkr, g.operating_income_guidance_low, g.operating_income_guidance_high)
-            row += 1
-        else:
-            r = row
-            _write_meta_prefix(ws, r, bundle, "Quantitative Revenue / Operating Income Guidance", "Omitted")
-            msg = ws.cell(
-                row=r,
-                column=5,
-                value="Not disclosed in SEC Form 10-Q — quantitative guidance cells intentionally omitted (see Notes tab).",
+            op_g_row = row
+            _write_meta_prefix(ws, op_g_row, bundle, "Operating Income Guidance Range", tgt)
+            ws.cell(row=op_g_row, column=5, value="$M").font = FONT_LABEL
+            ws.cell(row=op_g_row, column=5).border = BORDER_GRID
+            _write_cited_number(ws, op_g_row, 6, g.operating_income_guidance_low, source_pdf=src)
+            _write_cited_number(ws, op_g_row, 7, g.operating_income_guidance_high, source_pdf=src)
+            _write_formula(ws, op_g_row, 8, f"=AVERAGE(F{op_g_row},G{op_g_row})", bold=True)
+            _write_cited_number(ws, op_g_row, 9, g.prior_period_operating_income_benchmark, source_pdf=src)
+            _write_citation_link(
+                ws,
+                op_g_row,
+                10,
+                tkr,
+                g.operating_income_guidance_low,
+                g.operating_income_guidance_high,
             )
-            msg.font = FONT_MUTED
-            ws.merge_cells(start_row=r, start_column=5, end_row=r, end_column=9)
-            for mc in range(5, 10):
-                ws.cell(row=r, column=mc).border = BORDER_GRID
-            _write_citation_link(ws, r, 10, tkr)
             row += 1
 
-        if g.fx_and_calendar_assumptions:
-            _write_section_banner(ws, row, f"{cls.company_name} ({tkr}) — Guidance FX, Calendar & Structural Assumptions", len(headers))
-            row += 1
-            for assumption in g.fx_and_calendar_assumptions:
-                if not assumption.value:
-                    continue
+            if g.prior_period_operating_income_benchmark.value is not None:
                 r = row
-                _write_meta_prefix(ws, r, bundle, "Guidance Assumption / Caveat", g.guidance_period_label or cls.primary_quarter_label)
+                _write_meta_prefix(ws, r, bundle, "Implied Operating Income YoY Dollar Change Range (Derived)", tgt)
+                ws.cell(row=r, column=5, value="$M").font = FONT_LABEL
+                ws.cell(row=r, column=5).border = BORDER_GRID
+                _write_formula(ws, r, 6, f"=F{op_g_row}-I{op_g_row}")
+                _write_formula(ws, r, 7, f"=G{op_g_row}-I{op_g_row}")
+                _write_formula(ws, r, 8, f"=AVERAGE(F{r},G{r})", bold=True)
+                ws.cell(row=r, column=9).border = BORDER_GRID
+                _write_citation_link(ws, r, 10, tkr)
+                row += 1
+
+        clean_assumptions = [
+            _sanitize_guidance_assumption(a)
+            for a in g.fx_and_calendar_assumptions
+            if _is_clean_factual_text(a.value)
+        ]
+        if clean_assumptions:
+            _write_section_banner(
+                ws,
+                row,
+                f"{cls.company_name} ({tkr}) — Guidance FX, Calendar & Scope Assumptions",
+                len(headers),
+            )
+            row += 1
+            for assumption in clean_assumptions:
+                r = row
+                _write_meta_prefix(
+                    ws, r, bundle, "Guidance Assumption", g.guidance_period_label or cls.primary_quarter_label
+                )
                 c = ws.cell(row=r, column=5, value=assumption.value)
                 c.font = FONT_INPUT_BLUE
                 c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
@@ -1330,14 +2289,20 @@ def _populate_guidance_sheet(
                 ws.row_dimensions[r].height = 24
                 row += 1
 
-        if g.qualitative_outlook_and_risks:
-            _write_section_banner(ws, row, f"{cls.company_name} ({tkr}) — Factual Commentary, Capital Return Policy & Contingencies", len(headers))
+        clean_outlook = [
+            item for item in g.qualitative_outlook_and_risks if _is_clean_factual_text(item.summary.value)
+        ]
+        if clean_outlook:
+            _write_section_banner(
+                ws,
+                row,
+                f"{cls.company_name} ({tkr}) — Disclosed Capital Return Policy, Contingencies & Accounting Standards",
+                len(headers),
+            )
             row += 1
-            for item in g.qualitative_outlook_and_risks:
-                if not item.summary.value:
-                    continue
+            for item in clean_outlook:
                 r = row
-                _write_meta_prefix(ws, r, bundle, f"Outlook / Risk ({item.category})", cls.primary_quarter_label)
+                _write_meta_prefix(ws, r, bundle, f"Disclosed Item ({item.category})", cls.primary_quarter_label)
                 c = ws.cell(row=r, column=5, value=item.summary.value)
                 c.font = FONT_INPUT_BLUE
                 c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
@@ -1358,7 +2323,7 @@ def _populate_guidance_sheet(
 
 
 def _build_omitted_fields_log(bundle: DocumentExtractionBundle) -> list[tuple[str, str]]:
-    """Inspect extracted bundle to generate an explicit audit log of undisclosed / omitted fields."""
+    """Inspect extracted bundle to generate a factual log of undisclosed / omitted fields."""
     omissions: list[tuple[str, str]] = []
     cf = bundle.cash_flow
     g = bundle.guidance
@@ -1368,22 +2333,22 @@ def _build_omitted_fields_log(bundle: DocumentExtractionBundle) -> list[tuple[st
     if not cf.has_quarterly_cash_flow_column:
         omissions.append((
             "Quarterly (3-Month) Operating Cash Flow, CapEx & Free Cash Flow",
-            f"{cls.source_pdf if hasattr(cls, 'source_pdf') else bundle.provenance.source_pdf} (SEC Form 10-Q) presents a Nine-Month YTD Cash Flow Statement only; 3-month figures cannot be derived without the prior Q2 Form 10-Q.",
+            f"{bundle.provenance.source_pdf} (SEC Form 10-Q) presents a Nine-Month YTD Cash Flow Statement only; 3-month figures are not disclosed.",
         ))
     if not cf.free_cash_flow_variants:
         omissions.append((
             "Management-Labeled Free Cash Flow Definition",
-            "Non-GAAP Free Cash Flow is not presented or labeled in this filing; cumulative FCF is flagged as DERIVED (=Operating Cash Flow - PPE Payments).",
+            "Non-GAAP Free Cash Flow is not labeled in this filing; cumulative FCF is computed via formula (=Operating Cash Flow - PPE Payments) and marked DERIVED.",
         ))
     if cf.bs_long_term_lease_liabilities.value is None:
         omissions.append((
             "Balance Sheet Lease Liabilities & Lease Principal Repayments",
-            "Operating/finance lease liabilities are not separately broken out on the Condensed Consolidated Balance Sheet or footnotes in this Form 10-Q.",
+            "Operating and finance lease liabilities are not separately stated on the Condensed Consolidated Balance Sheet or footnotes in this Form 10-Q.",
         ))
     if not g.has_quantitative_guidance:
         omissions.append((
             "Quantitative Forward Revenue & Operating Income Guidance",
-            "SEC Form 10-Q filings do not contain quantitative next-quarter revenue or operating income guidance ranges.",
+            "SEC Form 10-Q filing contains no quantitative next-quarter revenue or operating income guidance ranges.",
         ))
     if cls.document_type == "form_10_q":
         omissions.append((
@@ -1394,12 +2359,20 @@ def _build_omitted_fields_log(bundle: DocumentExtractionBundle) -> list[tuple[st
         if "unit" not in kpi_names and "employee" not in kpi_names:
             omissions.append((
                 "Product Unit Volumes & Employee Headcount",
-                "Issuer does not disclose hardware unit shipment volumes or quarterly employee headcount in Form 10-Q.",
+                "Hardware unit shipment volumes and quarterly employee headcount are not disclosed in Form 10-Q.",
             ))
     if fin.current_quarter.gross_margin_dollars.value is None:
         omissions.append((
             "Disclosed Statement-Face Gross Margin Line",
-            "Issuer groups Cost of sales inside Operating expenses without printing a labeled Gross Margin subtotal; implied gross profit is computed via Excel formula and labeled Derived.",
+            "Cost of sales is grouped under Operating expenses without a printed Gross Margin subtotal; implied gross profit is computed via Excel formula (=Net Sales - Cost of Sales).",
+        ))
+    if any(
+        k.metric_kind == "yoy_growth_only" or "y/y growth" in k.metric_name.lower()
+        for k in fin.operational_kpis
+    ):
+        omissions.append((
+            "Absolute Worldwide Paid Unit Volume",
+            "Source schedule discloses Worldwide paid units YoY % growth only without disclosing underlying absolute unit volume.",
         ))
     return omissions
 
@@ -1422,27 +2395,32 @@ def _populate_notes_sheet(
         "Variance / Reference",
     ]
     title = (
-        "LP Portfolio Comparable — Provenance, Accounting Definitions, Reconciliations & Omissions"
+        "LP Portfolio Comparable — Filing Metadata, Accounting Definitions, Reconciliations & Omissions"
         if is_master
-        else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Audit Notes & Reconciliations"
+        else f"{bundles[0].classification.company_name} ({bundles[0].classification.ticker}) — Filing Metadata, Reconciliations & Omissions"
     )
-    subtitle = "1. Reducto Job Provenance | 2. Accounting & Calendar Definitions | 3. Deterministic Reconciliation Audit | 4. Intentionally Omitted Fields Log"
-    _style_sheet_chrome(ws, title, subtitle, headers, header_row=4)
+    _style_sheet_chrome(ws, title, NEUTRAL_SHEET_SUBTITLE, headers, header_row=4)
 
     row = 5
 
-    # Section 1: Filing Metadata & Reducto Job Provenance
-    _write_section_banner(ws, row, "1. Filing Metadata & Reducto V3 Job Provenance", len(headers))
+    # Section 1: Filing Metadata & Reporting Calendar (no Reducto job IDs, Studio links, or credit spend)
+    _write_section_banner(ws, row, "1. Source Filing Metadata & Reporting Scope", len(headers))
     row += 1
     for b in bundles:
         cls = b.classification
         p = b.provenance
         meta_rows = [
-            ("Source PDF & SHA-256", p.source_pdf, f"SHA-256: {p.pdf_sha256[:24]}... ({p.num_pages} pages)"),
-            ("Issuer & Filing Classification", f"{cls.document_type} ({p.classify_category})", f"Period End: {cls.period_end_date} | Primary: {cls.primary_quarter_label} | Cumulative: {cls.secondary_cumulative_label or 'N/A'} | Columns: {cls.table_column_chronology}"),
-            ("Reducto Parse Job (Parse-Once)", f"model={p.parse_model}", f"job_id={p.parse_job_id}"),
-            ("Reducto Extract Jobs (via jobid://)", "citations=True, numerical_confidence=True", f"core={p.extract_job_ids.get('core_financials_guidance')} | seg_cf={p.extract_job_ids.get('segments_cashflow')}"),
-            ("Extraction Timestamp & Credit Spend", f"{p.total_credits_used:.2f} credits", f"Extracted UTC: {p.extracted_at_utc}"),
+            ("Source Document & SHA-256", p.source_pdf, f"SHA-256: {p.pdf_sha256[:24]}... ({p.num_pages} pages)"),
+            (
+                "Filing Type & Reporting Period",
+                cls.document_type,
+                f"Period End: {cls.period_end_date} | Primary Quarter: {cls.primary_quarter_label} | Cumulative: {cls.secondary_cumulative_label or 'N/A'} | Column Order: {cls.table_column_chronology}",
+            ),
+            (
+                "Currency & Unit Conventions",
+                cls.currency,
+                f"Primary Statements: USD {cls.primary_table_unit} | Share Counts: {b.financials.shares_unit}",
+            ),
         ]
         for attr, stat, detail in meta_rows:
             ws.cell(row=row, column=1, value=cls.company_name).font = FONT_LABEL
@@ -1450,10 +2428,6 @@ def _populate_notes_sheet(
             ws.cell(row=row, column=3, value=attr).font = FONT_LABEL_BOLD
             ws.cell(row=row, column=4, value=stat).font = FONT_LABEL
             ws.cell(row=row, column=5, value=detail).font = FONT_LABEL
-            if attr == "Reducto Parse Job (Parse-Once)" and p.parse_studio_link:
-                lnk = ws.cell(row=row, column=8, value="Open in Reducto Studio")
-                lnk.hyperlink = p.parse_studio_link
-                lnk.font = FONT_LINK
             for col_i in range(1, 9):
                 ws.cell(row=row, column=col_i).border = BORDER_GRID
             row += 1
@@ -1508,8 +2482,8 @@ def _populate_notes_sheet(
             row += 1
 
     row += 1
-    # Section 3: Automated Reconciliation Audit Summary
-    _write_section_banner(ws, row, "3. Automated Deterministic Accounting Reconciliation Audit Summary", len(headers))
+    # Section 3: Deterministic Accounting Reconciliation Summary
+    _write_section_banner(ws, row, "3. Deterministic Accounting Reconciliation Summary", len(headers))
     row += 1
     status_fills = {
         "PASS": FILL_PASS,
@@ -1548,8 +2522,8 @@ def _populate_notes_sheet(
             row += 1
 
     row += 1
-    # Section 4: Intentionally Omitted Fields Log
-    _write_section_banner(ws, row, "4. Intentionally Omitted Fields Log (Zero-Hallucination Policy)", len(headers))
+    # Section 4: Omitted Undisclosed Fields
+    _write_section_banner(ws, row, "4. Omitted Undisclosed Fields", len(headers))
     row += 1
     for b in bundles:
         cls = b.classification
@@ -1607,7 +2581,7 @@ def write_master_comp_workbook(
     reports: dict[str, BundleValidationReport],
     output_path: Path,
 ) -> Path:
-    """Write the multi-issuer LP Portfolio Comparable Master workbook with AutoFilter across all 5 tabs."""
+    """Write the unified LP Portfolio Multi-Issuer Comparable Master workbook."""
     wb = Workbook()
     default_ws = wb.active
     assert default_ws is not None

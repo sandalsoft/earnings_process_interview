@@ -74,6 +74,36 @@ def _q_suffix(period_label: str) -> str:
     return "Q"
 
 
+def _cum_suffix(cum_label: str | None, *, is_10q: bool) -> str:
+    if cum_label:
+        upper = cum_label.upper()
+        if "9M" in upper:
+            return "9M"
+        if "6M" in upper:
+            return "6M"
+        if "FY" in upper or "12M" in upper:
+            return "FY"
+    return "9M" if is_10q else "FY"
+
+
+def _resolve_tax_multiplier(bundle: DocumentExtractionBundle) -> Decimal:
+    """Return `-1` when `income_tax_provision` is positive for tax expense (`pretax - tax + eq == net`),
+    or `+1` when `income_tax_provision` is signed negative for tax expense (`pretax + tax + eq == net`).
+    Uses a single consistent multiplier across all comparative periods of the filing.
+    """
+    cq = bundle.financials.current_quarter
+    pretax = cq.pretax_income.value
+    tax = cq.income_tax_provision.value
+    net = cq.net_income.value
+    eq = cq.equity_method_investment_net.value or Decimal("0")
+    if pretax is not None and tax is not None and net is not None:
+        if abs((pretax - tax + eq) - net) <= TOLERANCE_EXACT:
+            return Decimal("-1")
+        if abs((pretax + tax + eq) - net) <= TOLERANCE_EXACT:
+            return Decimal("1")
+    return Decimal("-1")
+
+
 def _d(val: Decimal | None) -> Decimal | None:
     return val
 
@@ -123,10 +153,15 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
     """Run deterministic Decimal accounting reconciliations on an extracted filing bundle."""
     ticker = bundle.classification.ticker.upper()
     q_tag = _q_suffix(bundle.classification.primary_quarter_label)
+    cum_tag = _cum_suffix(
+        bundle.classification.secondary_cumulative_label,
+        is_10q=(bundle.classification.document_type == "form_10_q"),
+    )
     fin = bundle.financials
     cq = fin.current_quarter
     pq = fin.prior_year_quarter
     cum = fin.cumulative_period
+    pcum = fin.prior_year_cumulative
     seg = bundle.segments
     cf = bundle.cash_flow
 
@@ -227,8 +262,8 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
                 lhs=opex_sum,
                 rhs=tot_opex,
                 pass_explanation=(
-                    f"All {len(opex_values)} operating expense rows sum exactly to Total Operating Expenses "
-                    f"(${tot_opex:,.0f}M), confirming zero column drift across statement columns."
+                    f"All {len(opex_values)} operating expense rows sum to Total Operating Expenses "
+                    f"(${tot_opex:,.0f}M)."
                     if opex_sum is not None and tot_opex is not None
                     else ""
                 ),
@@ -323,6 +358,61 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
                     f"reconciles to Diluted EPS ${eps_dil:.2f}.{shares_note}"
                     if eps_ok
                     else f"EPS mismatch: computed {computed_eps} vs disclosed {eps_dil} (shares_bridge_ok={shares_bridge_ok})."
+                ),
+            )
+        )
+
+    # Pre-Tax Income -> Income Tax Provision -> Equity-Method Activity -> Net Income Tie-Outs (Quarter & Cumulative)
+    tax_mult = _resolve_tax_multiplier(bundle)
+    pretax_q = _d(cq.pretax_income.value)
+    tax_q = _d(cq.income_tax_provision.value)
+    eq_q = _d(cq.equity_method_investment_net.value) or Decimal("0")
+    net_q = _d(cq.net_income.value)
+    lhs_net_q = (
+        pretax_q + (tax_mult * tax_q) + eq_q
+        if (pretax_q is not None and tax_q is not None)
+        else None
+    )
+    checks.append(
+        _check_equal(
+            check_id=f"{ticker}_NET_INCOME_BRIDGE_{q_tag}",
+            ticker=ticker,
+            category="Income Statement",
+            formula_description="Pre-Tax Income - Tax Expense + Equity-Method Investment Activity == Net Income (Quarter)",
+            lhs=lhs_net_q,
+            rhs=net_q,
+            pass_explanation=(
+                f"Quarterly pre-tax income (${pretax_q:,.0f}M), tax provision (${abs(tax_q):,.0f}M), "
+                f"and equity-method activity (${eq_q:,.0f}M) tie out to Net Income (${net_q:,.0f}M)."
+                if lhs_net_q is not None and net_q is not None and tax_q is not None
+                else ""
+            ),
+        )
+    )
+
+    if cum is not None:
+        pretax_c = _d(cum.pretax_income.value)
+        tax_c = _d(cum.income_tax_provision.value)
+        eq_c = _d(cum.equity_method_investment_net.value) or Decimal("0")
+        net_c = _d(cum.net_income.value)
+        lhs_net_c = (
+            pretax_c + (tax_mult * tax_c) + eq_c
+            if (pretax_c is not None and tax_c is not None)
+            else None
+        )
+        checks.append(
+            _check_equal(
+                check_id=f"{ticker}_NET_INCOME_BRIDGE_{cum_tag}",
+                ticker=ticker,
+                category="Income Statement",
+                formula_description=f"Pre-Tax Income - Tax Expense + Equity-Method Investment Activity == Net Income ({cum_tag})",
+                lhs=lhs_net_c,
+                rhs=net_c,
+                pass_explanation=(
+                    f"{cum_tag} pre-tax income (${pretax_c:,.0f}M), tax provision (${abs(tax_c):,.0f}M), "
+                    f"and equity-method activity (${eq_c:,.0f}M) tie out to Net Income (${net_c:,.0f}M)."
+                    if lhs_net_c is not None and net_c is not None and tax_c is not None
+                    else ""
                 ),
             )
         )
@@ -454,12 +544,135 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
                 else None,
                 explanation=(
                     f"Reportable segment operating income sums to ${seg_opinc_sum:,.0f}M (vs. consolidated ${op_inc_q:,.0f}M); "
-                    f"reconciled exactly via footnote unallocated deductions: {rec_detail} -> ${bridged:,.0f}M."
+                    f"reconciled via footnote unallocated deductions: {rec_detail} -> ${bridged:,.0f}M."
                     if bridge_ok
                     else f"Segment operating income bridge failed: seg_sum={seg_opinc_sum}, rec_sum={rec_sum}, consolidated={op_inc_q}."
                 ),
             )
         )
+
+    # Cumulative Segment Net Sales & Operating Income Tie-Outs (FY 2024 for AMZN; 9M FY2024 for AAPL)
+    if cum is not None:
+        tot_rev_cum = _d(cum.total_net_sales.value)
+        op_inc_cum = _d(cum.operating_income.value)
+        seg_cum_sales_vals = [
+            s.cum_net_sales.value for s in seg.reportable_segments if s.cum_net_sales.value is not None
+        ]
+        seg_cum_sales_sum = (
+            sum(seg_cum_sales_vals, Decimal("0"))
+            if seg.reportable_segments and len(seg_cum_sales_vals) == len(seg.reportable_segments)
+            else None
+        )
+        checks.append(
+            _check_equal(
+                check_id=f"{ticker}_SEG_SALES_SUM_{cum_tag}",
+                ticker=ticker,
+                category="Segments",
+                formula_description=f"Sum(Reportable Segments {cum_tag} Net Sales) == Consolidated {cum_tag} Total Net Sales",
+                lhs=seg_cum_sales_sum,
+                rhs=tot_rev_cum,
+                pass_explanation=(
+                    f"Sum of {len(seg.reportable_segments)} reportable segments (${seg_cum_sales_sum:,.0f}M) "
+                    f"equals consolidated {cum_tag} net sales (${tot_rev_cum:,.0f}M)."
+                    if seg_cum_sales_sum is not None and tot_rev_cum is not None
+                    else ""
+                ),
+            )
+        )
+
+        seg_cum_opinc_vals = [
+            s.cum_operating_income.value for s in seg.reportable_segments if s.cum_operating_income.value is not None
+        ]
+        seg_cum_opinc_sum = (
+            sum(seg_cum_opinc_vals, Decimal("0"))
+            if seg.reportable_segments and len(seg_cum_opinc_vals) == len(seg.reportable_segments)
+            else None
+        )
+        if not rec_lines:
+            prior_cum_seg_vals = [
+                s.cum_prior_operating_income.value
+                for s in seg.reportable_segments
+                if s.cum_prior_operating_income.value is not None
+            ]
+            prior_cum_seg_sum = (
+                sum(prior_cum_seg_vals, Decimal("0"))
+                if seg.reportable_segments and len(prior_cum_seg_vals) == len(seg.reportable_segments)
+                else None
+            )
+            prior_cum_opinc = _d(pcum.operating_income.value) if pcum is not None else None
+            cum_cur_ok = (
+                seg_cum_opinc_sum is not None
+                and op_inc_cum is not None
+                and abs(seg_cum_opinc_sum - op_inc_cum) <= TOLERANCE_EXACT
+            )
+            cum_prior_ok = (
+                prior_cum_opinc is None
+                or (
+                    prior_cum_seg_sum is not None
+                    and abs(prior_cum_seg_sum - prior_cum_opinc) <= TOLERANCE_EXACT
+                )
+            )
+            checks.append(
+                ValidationResult(
+                    check_id=f"{ticker}_SEG_OPINC_SUM_{cum_tag}",
+                    ticker=ticker,
+                    category="Segments",
+                    status="PASS" if (cum_cur_ok and cum_prior_ok) else "FAIL",
+                    formula_description=f"Sum(Reportable Segments {cum_tag} Operating Income) == Consolidated {cum_tag} Operating Income",
+                    lhs_value=seg_cum_opinc_sum,
+                    rhs_value=op_inc_cum,
+                    difference=(seg_cum_opinc_sum - op_inc_cum)
+                    if (seg_cum_opinc_sum is not None and op_inc_cum is not None)
+                    else None,
+                    explanation=(
+                        f"{cum_tag} segments sum to ${seg_cum_opinc_sum:,.0f}M == consolidated ${op_inc_cum:,.0f}M"
+                        + (
+                            f"; prior {cum_tag} segments sum to ${prior_cum_seg_sum:,.0f}M == ${prior_cum_opinc:,.0f}M."
+                            if prior_cum_seg_sum is not None and prior_cum_opinc is not None
+                            else "."
+                        )
+                        if (cum_cur_ok and cum_prior_ok)
+                        else f"{cum_tag} segment operating income mismatch (cur: {seg_cum_opinc_sum} vs {op_inc_cum}; prior: {prior_cum_seg_sum} vs {prior_cum_opinc})."
+                    ),
+                )
+            )
+        else:
+            rec_cum_vals = [r.cum_amount.value for r in rec_lines if r.cum_amount.value is not None]
+            rec_cum_sum = sum(rec_cum_vals, Decimal("0")) if len(rec_cum_vals) == len(rec_lines) else None
+            bridged_cum = (
+                seg_cum_opinc_sum + rec_cum_sum
+                if (seg_cum_opinc_sum is not None and rec_cum_sum is not None)
+                else None
+            )
+            bridge_cum_ok = (
+                bridged_cum is not None
+                and op_inc_cum is not None
+                and abs(bridged_cum - op_inc_cum) <= TOLERANCE_EXACT
+            )
+            rec_cum_detail = ", ".join(
+                f"{r.label} (${r.cum_amount.value:,.0f}M)" for r in rec_lines if r.cum_amount.value is not None
+            )
+            checks.append(
+                ValidationResult(
+                    check_id=f"{ticker}_SEG_OPINC_BRIDGE_{cum_tag}",
+                    ticker=ticker,
+                    category="Segments",
+                    status="EXPLAINED_VARIANCE" if bridge_cum_ok else "FAIL",
+                    formula_description=f"Sum(Reportable Segments {cum_tag} Operating Income) + Unallocated Corporate Items == Consolidated {cum_tag} Operating Income",
+                    lhs_value=bridged_cum,
+                    rhs_value=op_inc_cum,
+                    difference=(seg_cum_opinc_sum - op_inc_cum)
+                    if (seg_cum_opinc_sum is not None and op_inc_cum is not None)
+                    else None,
+                    explanation=(
+                        f"{cum_tag} reportable segment operating income sums to ${seg_cum_opinc_sum:,.0f}M "
+                        f"(vs. consolidated ${op_inc_cum:,.0f}M); reconciled via footnote deductions: "
+                        f"{rec_cum_detail} -> ${bridged_cum:,.0f}M."
+                        if bridge_cum_ok
+                        else f"{cum_tag} segment operating income bridge failed: seg_sum={seg_cum_opinc_sum}, rec_sum={rec_cum_sum}, consolidated={op_inc_cum}."
+                    ),
+                )
+            )
 
     # 8. Balance Sheet Accounting Identity: Assets == Liabilities + Equity
     tot_assets = _d(cf.bs_total_assets.value)
@@ -546,7 +759,7 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
 
     # 10, 11, 12: Branch for FCF, Debt Footnote, Restricted Securities, and Headline Rounding
     if cf.free_cash_flow_variants:
-        # Disclosed TTM FCF identity (Amazon check #8)
+        # Disclosed TTM FCF identity (Current Year)
         primary_fcf = cf.free_cash_flow_variants[0].current_value.value
         cum_ocf = _d(cf.cum_operating_cash_flow.value)
         cum_capex = _d(cf.cum_gross_capex_ppe_purchases.value)
@@ -569,6 +782,95 @@ def validate_bundle(bundle: DocumentExtractionBundle) -> BundleValidationReport:
                 ),
             )
         )
+
+        # Prior-Year TTM FCF identity (catches omitted prior PPE sales/incentives proceeds)
+        prior_fcf = cf.free_cash_flow_variants[0].prior_value.value
+        pcum_ocf = _d(cf.cum_prior_operating_cash_flow.value)
+        pcum_capex = _d(cf.cum_prior_gross_capex_ppe_purchases.value)
+        has_cur_proc = cf.cum_ppe_sales_and_incentives_proceeds.value is not None
+        pcum_proc = _d(cf.cum_prior_ppe_sales_and_incentives_proceeds.value)
+        if pcum_capex is not None and (not has_cur_proc or pcum_proc is not None):
+            prior_net_capex: Decimal | None = pcum_capex - (pcum_proc or Decimal("0"))
+        else:
+            prior_net_capex = _d(cf.prior_net_capex_disclosed_ttm.value)
+        computed_prior_fcf = (
+            pcum_ocf - prior_net_capex
+            if (pcum_ocf is not None and prior_net_capex is not None)
+            else None
+        )
+        checks.append(
+            _check_equal(
+                check_id=f"{ticker}_PRIOR_TTM_FCF_IDENTITY",
+                ticker=ticker,
+                category="Cash Flow & Liquidity",
+                formula_description="Prior TTM Operating Cash Flow - (Prior PPE Purchases - Prior PPE Proceeds) == Disclosed Prior TTM FCF",
+                lhs=computed_prior_fcf,
+                rhs=prior_fcf,
+                pass_explanation=(
+                    f"Prior TTM OCF (${pcum_ocf:,.0f}M) minus prior net PPE (${prior_net_capex:,.0f}M) "
+                    f"ties out to disclosed prior TTM FCF (${prior_fcf:,.0f}M)."
+                    if computed_prior_fcf is not None and prior_fcf is not None
+                    else ""
+                ),
+                missing_explanation="Missing prior-year OCF, prior gross CapEx, or prior PPE sales/incentives proceeds required for prior TTM FCF tie-out.",
+            )
+        )
+
+        # FCF Variant 2 tie-out: FCF - Finance Lease Principal Repayments - Financing Obligations Principal Repayments
+        if len(cf.free_cash_flow_variants) >= 2:
+            fcf_v2 = cf.free_cash_flow_variants[1].current_value.value
+            fl_rep = _d(cf.cum_finance_lease_principal_repayments.value)
+            fo_rep = _d(cf.cum_financing_obligations_principal_repayments.value)
+            lhs_v2 = (
+                primary_fcf - fl_rep - fo_rep
+                if (primary_fcf is not None and fl_rep is not None and fo_rep is not None)
+                else None
+            )
+            checks.append(
+                _check_equal(
+                    check_id=f"{ticker}_FCF_VARIANT_2_IDENTITY",
+                    ticker=ticker,
+                    category="Cash Flow & Liquidity",
+                    formula_description="Disclosed TTM FCF - Finance Lease Principal Repayments - Financing Obligations Repayments == FCF Variant 2",
+                    lhs=lhs_v2,
+                    rhs=fcf_v2,
+                    pass_explanation=(
+                        f"TTM FCF (${primary_fcf:,.0f}M) minus finance lease principal repayments (${fl_rep:,.0f}M) "
+                        f"and financing obligations repayments (${fo_rep:,.0f}M) ties out to Variant 2 (${fcf_v2:,.0f}M)."
+                        if lhs_v2 is not None and fcf_v2 is not None
+                        else ""
+                    ),
+                )
+            )
+
+        # FCF Variant 3 tie-out: FCF - Equipment Finance Leases - All Other Finance Lease Principal Repayments - Financing Obligations Repayments
+        if len(cf.free_cash_flow_variants) >= 3:
+            fcf_v3 = cf.free_cash_flow_variants[2].current_value.value
+            eq_fl = _d(cf.ttm_equipment_finance_leases.value)
+            oth_fl = _d(cf.ttm_other_finance_lease_principal_repayments.value)
+            fo_rep = _d(cf.cum_financing_obligations_principal_repayments.value)
+            lhs_v3 = (
+                primary_fcf - eq_fl - oth_fl - fo_rep
+                if (primary_fcf is not None and eq_fl is not None and oth_fl is not None and fo_rep is not None)
+                else None
+            )
+            checks.append(
+                _check_equal(
+                    check_id=f"{ticker}_FCF_VARIANT_3_IDENTITY",
+                    ticker=ticker,
+                    category="Cash Flow & Liquidity",
+                    formula_description="Disclosed TTM FCF - Equipment Finance Leases - Other Finance Lease Repayments - Financing Obligations Repayments == FCF Variant 3",
+                    lhs=lhs_v3,
+                    rhs=fcf_v3,
+                    pass_explanation=(
+                        f"TTM FCF (${primary_fcf:,.0f}M) minus equipment finance leases (${eq_fl:,.0f}M), "
+                        f"other finance lease repayments (${oth_fl:,.0f}M), and financing obligations (${fo_rep:,.0f}M) "
+                        f"ties out to Variant 3 (${fcf_v3:,.0f}M)."
+                        if lhs_v3 is not None and fcf_v3 is not None
+                        else ""
+                    ),
+                )
+            )
 
     if cf.has_quarterly_cash_flow_column:
         # Derived Quarterly FCF (Amazon check #9)

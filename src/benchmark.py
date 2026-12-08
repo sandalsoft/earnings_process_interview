@@ -447,7 +447,10 @@ def run_benchmark(config: PipelineConfig) -> Path:
             measured_credits=t1_credits,
             implied_full_list_usd_per_filing_avg=round(t1_total_usd / 2.0, 3),
             implied_total_41p_usd=round(t1_total_usd, 3),
-            failure_notes=t1_fails or ["All 24 accounting checks passed on r-1-mini (0.1 credits/page parse)."],
+            failure_notes=t1_fails
+            or [
+                f"All {len(rep_amzn_t1.checks) + len(rep_aapl_t1.checks)} accounting checks passed on r-1-mini (0.1 credits/page parse)."
+            ],
         )
     )
 
@@ -474,7 +477,10 @@ def run_benchmark(config: PipelineConfig) -> Path:
             measured_credits=t2_cold_credits,
             implied_full_list_usd_per_filing_avg=round(t2_total_usd / 2.0, 3),
             implied_total_41p_usd=round(t2_total_usd, 3),
-            failure_notes=t2_fails or ["24/24 deterministic checks passed; optimal accuracy-per-dollar point."],
+            failure_notes=t2_fails
+            or [
+                f"{len(rep_amzn_t2.checks) + len(rep_aapl_t2.checks)}/{len(rep_amzn_t2.checks) + len(rep_aapl_t2.checks)} deterministic checks passed; optimal accuracy-per-dollar point."
+            ],
         )
     )
 
@@ -533,9 +539,23 @@ def run_benchmark(config: PipelineConfig) -> Path:
         if amzn_deep_seg.disaggregated_revenue_categories:
             amzn_t3.segments.disaggregated_revenue_categories = amzn_deep_seg.disaggregated_revenue_categories
     if isinstance(amzn_deep_unwrapped.get("cash_flow"), dict):
-        raw_fcf = amzn_deep_unwrapped["cash_flow"].get("free_cash_flow_variants")
+        cf_deep_dict = amzn_deep_unwrapped["cash_flow"]
+        raw_fcf = cf_deep_dict.get("free_cash_flow_variants")
         if raw_fcf:
             amzn_t3.cash_flow.free_cash_flow_variants = [FCFVariant.model_validate(x) for x in raw_fcf]
+        for cf_field in (
+            "net_capex_disclosed_ttm",
+            "prior_net_capex_disclosed_ttm",
+            "ttm_equipment_finance_leases",
+            "ttm_other_finance_lease_principal_repayments",
+            "cum_finance_lease_principal_repayments",
+            "cum_financing_obligations_principal_repayments",
+        ):
+            raw_v = cf_deep_dict.get(cf_field)
+            if raw_v is not None:
+                parsed_v = CitedNumber.model_validate(raw_v)
+                if parsed_v.value is not None:
+                    setattr(amzn_t3.cash_flow, cf_field, parsed_v)
 
     aapl_t3 = aapl_t2.model_copy(deep=True)
     if isinstance(aapl_deep_unwrapped.get("segments"), dict):
@@ -588,14 +608,17 @@ def run_benchmark(config: PipelineConfig) -> Path:
 
 
 def _render_markdown(results: list[TierResult], neg_test: dict[str, Any]) -> str:
+    tot_checks = results[0].total_checks if results else 35
+    amzn_tot = results[0].amzn_total if results else 19
+    aapl_tot = results[0].aapl_total if results else 16
     lines = [
         "# 4-Way Financial Extraction Benchmark — Accuracy, Latency & Cost",
         "",
-        "Evaluated across **41 total pages** (`AMZN-Q4-2024-Earnings-Release.pdf`, 13 pp. + `_10-Q-Q3-2024-As-Filed.pdf`, 28 pp.) and scored deterministically against **24 `Decimal` accounting reconciliation checks** (`12 AMZN` + `12 AAPL`).",
+        f"Evaluated across **41 total pages** (`AMZN-Q4-2024-Earnings-Release.pdf`, 13 pp. + `_10-Q-Q3-2024-As-Filed.pdf`, 28 pp.) and scored deterministically against **{tot_checks} `Decimal` accounting reconciliation checks** (`{amzn_tot} AMZN` + `{aapl_tot} AAPL`).",
         "",
         "## Summary Comparison Table",
         "",
-        "| Model Tier | Accounting Checks Passed (X/24) | AMZN (X/12) | AAPL (X/12) | Wall-Clock Latency (s) | Measured Credits Used | Implied Full-Doc List Cost ($/Filing Avg) |",
+        f"| Model Tier | Accounting Checks Passed (X/{tot_checks}) | AMZN (X/{amzn_tot}) | AAPL (X/{aapl_tot}) | Wall-Clock Latency (s) | Measured Credits Used | Implied Full-Doc List Cost ($/Filing Avg) |",
         "|---|---:|---:|---:|---:|---:|---:|",
     ]
     for r in results:
@@ -629,9 +652,10 @@ def _render_markdown(results: list[TierResult], neg_test: dict[str, Any]) -> str
 
 
 def _print_rich_table(results: list[TierResult], neg_test: dict[str, Any]) -> None:
-    tbl = Table(title="4-Way Financial Extraction Benchmark (41 Pages, 24 Accounting Tie-Outs)")
+    tot_checks = results[0].total_checks if results else 35
+    tbl = Table(title=f"4-Way Financial Extraction Benchmark (41 Pages, {tot_checks} Accounting Tie-Outs)")
     tbl.add_column("Model Tier", style="bold")
-    tbl.add_column("Passed (X/24)", justify="right", style="green")
+    tbl.add_column(f"Passed (X/{tot_checks})", justify="right", style="green")
     tbl.add_column("AMZN", justify="right")
     tbl.add_column("AAPL", justify="right")
     tbl.add_column("Latency (s)", justify="right")

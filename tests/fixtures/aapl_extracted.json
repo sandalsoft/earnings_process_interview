@@ -9,15 +9,15 @@
     "parse_model": "r-1",
     "num_pages": 28,
     "extract_job_ids": {
-      "core_financials_guidance": "1c5424fa-bc3d-4aec-af9e-90420181f616",
-      "segments_cashflow": "c304b307-053b-40ec-a163-c38cabdc4b38"
+      "core_financials_guidance": "6293e6fb-585b-4a8a-933e-9b268ce3edce",
+      "segments_cashflow": "51899c04-3d56-4008-b491-277ccdfcfe83"
     },
     "extract_studio_links": {
-      "core_financials_guidance": "https://studio.reducto.ai/job/1c5424fa-bc3d-4aec-af9e-90420181f616",
-      "segments_cashflow": "https://studio.reducto.ai/job/c304b307-053b-40ec-a163-c38cabdc4b38"
+      "core_financials_guidance": "https://studio.reducto.ai/job/6293e6fb-585b-4a8a-933e-9b268ce3edce",
+      "segments_cashflow": "https://studio.reducto.ai/job/51899c04-3d56-4008-b491-277ccdfcfe83"
     },
-    "total_credits_used": 142.25,
-    "extracted_at_utc": "2026-12-08T00:59:41.318431+00:00"
+    "total_credits_used": 56.0,
+    "extracted_at_utc": "2026-12-08T03:24:54.201855+00:00"
   },
   "classification": {
     "company_name": "Apple Inc.",
@@ -33,7 +33,7 @@
     "cash_flow_statement_scope": "nine_months_ytd_only",
     "currency": "USD",
     "primary_table_unit": "millions",
-    "calendar_comparability_note": "The Company's fiscal year is the 52- or 53-week period that ends on the last Saturday of September. An additional week is included in the first fiscal quarter every five or six years to realign the Company's fiscal quarters with calendar quarters, which occurred in the first fiscal quarter of 2023. The Company's fiscal years 2024 and 2023 span 52 and 53 weeks, respectively."
+    "calendar_comparability_note": "Fiscal years 2024 and 2023 span 52 and 53 weeks, respectively; an additional week was included in the first fiscal quarter of 2023."
   },
   "financials": {
     "shares_unit": "thousands",
@@ -50,7 +50,7 @@
           0.009469696969696961
         ],
         "confidence": "high",
-        "numerical_confidence": 0.996
+        "numerical_confidence": 0.995
       },
       "service_net_sales": {
         "value": "24213",
@@ -76,7 +76,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.996
+        "numerical_confidence": 0.995
       },
       "product_cost_of_sales": {
         "value": "39803",
@@ -141,7 +141,7 @@
           0.009469696969696961
         ],
         "confidence": "high",
-        "numerical_confidence": 0.994
+        "numerical_confidence": 0.995
       },
       "mda_services_gross_margin": {
         "value": "17917",
@@ -156,6 +156,32 @@
         "confidence": "high",
         "numerical_confidence": 0.995
       },
+      "mda_products_gross_margin_pct": {
+        "value": "35.3",
+        "raw_text": "35.3%",
+        "page": 19,
+        "bbox": [
+          0.5588235294117647,
+          0.2582070707070707,
+          0.040849673202614345,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.996
+      },
+      "mda_services_gross_margin_pct": {
+        "value": "74.0",
+        "raw_text": "74.0%",
+        "page": 19,
+        "bbox": [
+          0.5588235294117647,
+          0.2765151515151515,
+          0.04003267973856206,
+          0.008207070707070718
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.996
+      },
       "disclosed_gross_margin_pct": {
         "value": "46.3",
         "raw_text": "46.3%",
@@ -167,7 +193,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.974
+        "numerical_confidence": 0.993
       },
       "opex_breakdown": [
         {
@@ -237,6 +263,22 @@
         "confidence": null,
         "numerical_confidence": null
       },
+      "disclosed_operating_income_ex_fx_yoy_pct": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
+      "operating_income_fx_impact_millions": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
       "total_non_operating_income_expense": {
         "value": "142",
         "raw_text": "142",
@@ -248,7 +290,7 @@
           0.00694444444444442
         ],
         "confidence": "high",
-        "numerical_confidence": 0.995
+        "numerical_confidence": 0.993
       },
       "pretax_income": {
         "value": "25494",
@@ -261,7 +303,7 @@
           0.008838383838383868
         ],
         "confidence": "high",
-        "numerical_confidence": 0.996
+        "numerical_confidence": 0.995
       },
       "income_tax_provision": {
         "value": "4046",
@@ -275,6 +317,19 @@
         ],
         "confidence": "high",
         "numerical_confidence": 0.996
+      },
+      "disclosed_effective_tax_rate_pct": {
+        "value": "15.9",
+        "raw_text": "15.9%",
+        "page": 20,
+        "bbox": [
+          0.559640522875817,
+          0.24305555555555555,
+          0.04003267973856206,
+          0.00883838383838384
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.994
       },
       "equity_method_investment_net": {
         "value": null,
@@ -303,9 +358,9 @@
         "page": 4,
         "bbox": [
           0.5718954248366013,
-          0.6414141414141414,
-          0.029411764705882353,
-          0.010732323232323232
+          0.6439393939393939,
+          0.02696078431372549,
+          0.006944444444444444
         ],
         "confidence": "high",
         "numerical_confidence": 0.996
@@ -315,10 +370,10 @@
         "raw_text": "1.4",
         "page": 4,
         "bbox": [
-          0.5718954248366013,
-          0.6603535353535354,
-          0.029411764705882353,
-          0.010732323232323232
+          0.571078431372549,
+          0.6622474747474747,
+          0.028594771241830064,
+          0.006944444444444444
         ],
         "confidence": "high",
         "numerical_confidence": 0.995
@@ -373,7 +428,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.995
+        "numerical_confidence": 0.994
       }
     },
     "prior_year_quarter": {
@@ -467,7 +522,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.992
+        "numerical_confidence": 0.994
       },
       "mda_products_gross_margin": {
         "value": "21448",
@@ -480,7 +535,7 @@
           0.01010101010101011
         ],
         "confidence": "high",
-        "numerical_confidence": 0.989
+        "numerical_confidence": 0.991
       },
       "mda_services_gross_margin": {
         "value": "14965",
@@ -493,7 +548,33 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.992
+        "numerical_confidence": 0.994
+      },
+      "mda_products_gross_margin_pct": {
+        "value": "35.4",
+        "raw_text": "35.4%",
+        "page": 19,
+        "bbox": [
+          0.6625816993464052,
+          0.2588383838383838,
+          0.04166666666666663,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.994
+      },
+      "mda_services_gross_margin_pct": {
+        "value": "70.5",
+        "raw_text": "70.5%",
+        "page": 19,
+        "bbox": [
+          0.6625816993464052,
+          0.27714646464646464,
+          0.04166666666666663,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.994
       },
       "disclosed_gross_margin_pct": {
         "value": "44.5",
@@ -506,7 +587,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.972
+        "numerical_confidence": 0.973
       },
       "opex_breakdown": [
         {
@@ -562,7 +643,7 @@
         "bbox": [
           0.6584967320261438,
           0.5183080808080808,
-          0.04493464052287577,
+          0.04575163398692805,
           0.008838383838383868
         ],
         "confidence": "high",
@@ -576,18 +657,34 @@
         "confidence": null,
         "numerical_confidence": null
       },
+      "disclosed_operating_income_ex_fx_yoy_pct": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
+      "operating_income_fx_impact_millions": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
       "total_non_operating_income_expense": {
         "value": "-265",
         "raw_text": "-265",
         "page": 4,
         "bbox": [
-          0.6748366013071896,
-          0.5353535353535354,
-          0.03349673202614379,
-          0.010101010101010102
+          0.6740196078431373,
+          0.5347222222222222,
+          0.03431372549019608,
+          0.00946969696969697
         ],
         "confidence": "high",
-        "numerical_confidence": 0.993
+        "numerical_confidence": 0.983
       },
       "pretax_income": {
         "value": "22733",
@@ -615,6 +712,19 @@
         "confidence": "high",
         "numerical_confidence": 0.995
       },
+      "disclosed_effective_tax_rate_pct": {
+        "value": "12.5",
+        "raw_text": "12.5%",
+        "page": 20,
+        "bbox": [
+          0.6633986928104575,
+          0.24305555555555555,
+          0.039215686274509776,
+          0.00883838383838384
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.99
+      },
       "equity_method_investment_net": {
         "value": null,
         "raw_text": null,
@@ -634,7 +744,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.996
+        "numerical_confidence": 0.995
       },
       "eps_basic": {
         "value": "1.27",
@@ -673,7 +783,7 @@
           0.009469696969697017
         ],
         "confidence": "high",
-        "numerical_confidence": 0.991
+        "numerical_confidence": 0.992
       },
       "dilutive_share_equivalents": {
         "value": "77407",
@@ -686,7 +796,7 @@
           0.009469696969696961
         ],
         "confidence": "high",
-        "numerical_confidence": 0.989
+        "numerical_confidence": 0.987
       },
       "weighted_avg_shares_diluted": {
         "value": "15775021",
@@ -699,7 +809,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.992
+        "numerical_confidence": 0.99
       },
       "stock_based_compensation_expense": {
         "value": "2617",
@@ -712,7 +822,7 @@
           0.007575757575757569
         ],
         "confidence": "high",
-        "numerical_confidence": 0.986
+        "numerical_confidence": 0.987
       }
     },
     "cumulative_period": {
@@ -832,7 +942,33 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.989
+        "numerical_confidence": 0.993
+      },
+      "mda_products_gross_margin_pct": {
+        "value": "37.5",
+        "raw_text": "37.5%",
+        "page": 19,
+        "bbox": [
+          0.7671568627450981,
+          0.2582070707070707,
+          0.040849673202614345,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.993
+      },
+      "mda_services_gross_margin_pct": {
+        "value": "73.8",
+        "raw_text": "73.8%",
+        "page": 19,
+        "bbox": [
+          0.7671568627450981,
+          0.27714646464646464,
+          0.040849673202614345,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.993
       },
       "disclosed_gross_margin_pct": {
         "value": "46.2",
@@ -845,7 +981,7 @@
           0.008838383838383812
         ],
         "confidence": "high",
-        "numerical_confidence": 0.986
+        "numerical_confidence": 0.983
       },
       "opex_breakdown": [
         {
@@ -877,7 +1013,7 @@
               0.0075757503509521484
             ],
             "confidence": "high",
-            "numerical_confidence": 0.995
+            "numerical_confidence": 0.994
           }
         }
       ],
@@ -915,6 +1051,22 @@
         "confidence": null,
         "numerical_confidence": null
       },
+      "disclosed_operating_income_ex_fx_yoy_pct": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
+      "operating_income_fx_impact_millions": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
       "total_non_operating_income_expense": {
         "value": "250",
         "raw_text": "250",
@@ -926,7 +1078,7 @@
           0.007575757575757569
         ],
         "confidence": "high",
-        "numerical_confidence": 0.987
+        "numerical_confidence": 0.969
       },
       "pretax_income": {
         "value": "93875",
@@ -954,6 +1106,19 @@
         "confidence": "high",
         "numerical_confidence": 0.995
       },
+      "disclosed_effective_tax_rate_pct": {
+        "value": "15.8",
+        "raw_text": "15.8%",
+        "page": 20,
+        "bbox": [
+          0.7679738562091504,
+          0.24368686868686867,
+          0.039215686274509776,
+          0.008207070707070718
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.906
+      },
       "equity_method_investment_net": {
         "value": null,
         "raw_text": null,
@@ -973,7 +1138,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.995
+        "numerical_confidence": 0.994
       },
       "eps_basic": {
         "value": "5.13",
@@ -1012,7 +1177,7 @@
           0.008838383838383868
         ],
         "confidence": "high",
-        "numerical_confidence": 0.992
+        "numerical_confidence": 0.993
       },
       "dilutive_share_equivalents": {
         "value": "62128",
@@ -1025,7 +1190,7 @@
           0.00820707070707069
         ],
         "confidence": "high",
-        "numerical_confidence": 0.977
+        "numerical_confidence": 0.981
       },
       "weighted_avg_shares_diluted": {
         "value": "15463175",
@@ -1047,11 +1212,11 @@
         "bbox": [
           0.7704248366013072,
           0.4431818181818182,
-          0.03839869281045752,
-          0.00946969696969697
+          0.03758169934640523,
+          0.007575757575757576
         ],
         "confidence": "high",
-        "numerical_confidence": 0.961
+        "numerical_confidence": 0.968
       }
     },
     "prior_year_cumulative": {
@@ -1067,7 +1232,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.994
+        "numerical_confidence": 0.993
       },
       "service_net_sales": {
         "value": "62886",
@@ -1145,7 +1310,7 @@
           0.008838383838383812
         ],
         "confidence": "high",
-        "numerical_confidence": 0.99
+        "numerical_confidence": 0.993
       },
       "mda_products_gross_margin": {
         "value": "84205",
@@ -1158,7 +1323,7 @@
           0.00883838383838384
         ],
         "confidence": "high",
-        "numerical_confidence": 0.986
+        "numerical_confidence": 0.988
       },
       "mda_services_gross_margin": {
         "value": "44516",
@@ -1171,7 +1336,33 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.987
+        "numerical_confidence": 0.993
+      },
+      "mda_products_gross_margin_pct": {
+        "value": "36.5",
+        "raw_text": "36.5%",
+        "page": 19,
+        "bbox": [
+          0.8709150326797386,
+          0.2582070707070707,
+          0.040849673202614345,
+          0.008207070707070718
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.989
+      },
+      "mda_services_gross_margin_pct": {
+        "value": "70.8",
+        "raw_text": "70.8%",
+        "page": 19,
+        "bbox": [
+          0.8709150326797386,
+          0.2765151515151515,
+          0.04166666666666663,
+          0.008207070707070718
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.993
       },
       "disclosed_gross_margin_pct": {
         "value": "43.8",
@@ -1184,7 +1375,7 @@
           0.007575757575757569
         ],
         "confidence": "high",
-        "numerical_confidence": 0.962
+        "numerical_confidence": 0.978
       },
       "opex_breakdown": [
         {
@@ -1254,18 +1445,34 @@
         "confidence": null,
         "numerical_confidence": null
       },
+      "disclosed_operating_income_ex_fx_yoy_pct": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
+      "operating_income_fx_impact_millions": {
+        "value": null,
+        "raw_text": null,
+        "page": null,
+        "bbox": null,
+        "confidence": null,
+        "numerical_confidence": null
+      },
       "total_non_operating_income_expense": {
         "value": "-594",
         "raw_text": "-594",
         "page": 4,
         "bbox": [
-          0.886437908496732,
-          0.5328282828282829,
-          0.02696078431372549,
-          0.010101010101010102
+          0.8815359477124183,
+          0.5347222222222222,
+          0.03349673202614379,
+          0.010732323232323232
         ],
         "confidence": "high",
-        "numerical_confidence": 0.991
+        "numerical_confidence": 0.979
       },
       "pretax_income": {
         "value": "86738",
@@ -1278,7 +1485,7 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.995
+        "numerical_confidence": 0.994
       },
       "income_tax_provision": {
         "value": "12699",
@@ -1291,7 +1498,20 @@
           0.008207070707070718
         ],
         "confidence": "high",
-        "numerical_confidence": 0.995
+        "numerical_confidence": 0.994
+      },
+      "disclosed_effective_tax_rate_pct": {
+        "value": "14.6",
+        "raw_text": "14.6%",
+        "page": 20,
+        "bbox": [
+          0.8717320261437909,
+          0.24431818181818182,
+          0.04003267973856206,
+          0.007575757575757569
+        ],
+        "confidence": "high",
+        "numerical_confidence": 0.951
       },
       "equity_method_investment_net": {
         "value": null,
@@ -1325,7 +1545,7 @@
           0.007575757575757569
         ],
         "confidence": "high",
-        "numerical_confidence": 0.993
+        "numerical_confidence": 0.994
       },
       "eps_diluted": {
         "value": "4.67",
@@ -1360,11 +1580,11 @@
         "bbox": [
           0.8676470588235294,
           0.24494949494949494,
-          0.044117647058823484,
+          0.04493464052287577,
           0.00820707070707069
         ],
         "confidence": "high",
-        "numerical_confidence": 0.979
+        "numerical_confidence": 0.974
       },
       "weighted_avg_shares_diluted": {
         "value": "15859263",
@@ -1390,21 +1610,21 @@
           0.009469696969696961
         ],
         "confidence": "high",
-        "numerical_confidence": 0.985
+        "numerical_confidence": 0.971
       }
     },
     "disclosed_q_net_sales_yoy_pct": {
       "value": "5",
       "raw_text": "5%",
-      "page": 18,
+      "page": 17,
       "bbox": [
         0.6348039215686274,
         0.26262626262626265,
-        0.02614379084967322,
+        0.02777777777777779,
         0.008838383838383812
       ],
       "confidence": "high",
-      "numerical_confidence": 0.871
+      "numerical_confidence": 0.834
     },
     "disclosed_q_net_sales_ex_fx_yoy_pct": {
       "value": null,
@@ -1425,15 +1645,31 @@
     "disclosed_cum_net_sales_yoy_pct": {
       "value": "1",
       "raw_text": "1",
-      "page": 18,
+      "page": 17,
       "bbox": [
         0.8913398692810458,
         0.2619949494949495,
-        0.02696078431372549,
+        0.025326797385620915,
         0.008207070707070708
       ],
       "confidence": "high",
-      "numerical_confidence": 0.784
+      "numerical_confidence": 0.899
+    },
+    "disclosed_cum_net_sales_ex_fx_yoy_pct": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "cum_fx_impact_millions": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
     },
     "headline_q_net_sales_billions": {
       "value": null,
@@ -1453,8 +1689,77 @@
     },
     "operational_kpis": [
       {
-        "metric_name": "Quarterly cash dividend and dividend equivalents declared per share or RSU",
+        "metric_name": "Common stock repurchased",
         "period_label": "Fiscal Q3 2024",
+        "period_scope": "Q_3M",
+        "metric_kind": "level",
+        "value": {
+          "value": "26221",
+          "raw_text": "(26,221)",
+          "page": 7,
+          "bbox": [
+            0.5506535768508911,
+            0.4482323229312897,
+            0.05473858118057251,
+            0.009469687938690186
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.991
+        },
+        "prior_value": {
+          "value": "18140",
+          "raw_text": "(18,140)",
+          "page": 7,
+          "bbox": [
+            0.6552287340164185,
+            0.4482323229312897,
+            0.05310457944869995,
+            0.009469687938690186
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.97
+        },
+        "cum_value": {
+          "value": "70611",
+          "raw_text": "(70,611)",
+          "page": 7,
+          "bbox": [
+            0.7589869499206543,
+            0.4482323229312897,
+            0.053921520709991455,
+            0.008838385343551636
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.974
+        },
+        "cum_prior_value": {
+          "value": "56368",
+          "raw_text": "(56,368)",
+          "page": 7,
+          "bbox": [
+            0.8627451062202454,
+            0.4469696879386902,
+            0.05392158031463623,
+            0.010101020336151123
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.973
+        },
+        "yoy_pct_disclosed": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "unit": "usd_millions"
+      },
+      {
+        "metric_name": "Dividends and dividend equivalents declared per share or RSU",
+        "period_label": "Fiscal Q3 2024",
+        "period_scope": "Q_3M",
+        "metric_kind": "level",
         "value": {
           "value": "0.25",
           "raw_text": "0.25",
@@ -1466,7 +1771,7 @@
             0.008838415145874023
           ],
           "confidence": "high",
-          "numerical_confidence": 0.976
+          "numerical_confidence": 0.99
         },
         "prior_value": {
           "value": "0.24",
@@ -1479,7 +1784,33 @@
             0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.731
+          "numerical_confidence": 0.952
+        },
+        "cum_value": {
+          "value": "0.73",
+          "raw_text": "0.73",
+          "page": 7,
+          "bbox": [
+            0.779411792755127,
+            0.627525269985199,
+            0.0285947322845459,
+            0.008207082748413086
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.971
+        },
+        "cum_prior_value": {
+          "value": "0.7",
+          "raw_text": "0.70",
+          "page": 7,
+          "bbox": [
+            0.8839869499206543,
+            0.6281565427780151,
+            0.0285947322845459,
+            0.007575809955596924
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.799
         },
         "yoy_pct_disclosed": {
           "value": null,
@@ -1492,42 +1823,10 @@
         "unit": "usd_per_share"
       },
       {
-        "metric_name": "Common stock repurchased in third quarter",
+        "metric_name": "Open-market shares purchased in Q3",
         "period_label": "Fiscal Q3 2024",
-        "value": {
-          "value": "26.0",
-          "raw_text": "$26.0",
-          "page": 20,
-          "bbox": [
-            0.4803921568627451,
-            0.7323232323232324,
-            0.03758169934640526,
-            0.010732323232323204
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.972
-        },
-        "prior_value": {
-          "value": null,
-          "raw_text": null,
-          "page": null,
-          "bbox": null,
-          "confidence": null,
-          "numerical_confidence": null
-        },
-        "yoy_pct_disclosed": {
-          "value": null,
-          "raw_text": null,
-          "page": null,
-          "bbox": null,
-          "confidence": null,
-          "numerical_confidence": null
-        },
-        "unit": "usd_billions"
-      },
-      {
-        "metric_name": "Total shares purchased in third quarter",
-        "period_label": "Fiscal Q3 2024",
+        "period_scope": "Q_3M",
+        "metric_kind": "level",
         "value": {
           "value": "138773",
           "raw_text": "138,773",
@@ -1538,10 +1837,26 @@
             0.04575163125991821,
             0.0075757503509521484
           ],
-          "confidence": "low",
-          "numerical_confidence": 0.451
+          "confidence": "high",
+          "numerical_confidence": 0.916
         },
         "prior_value": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "cum_value": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "cum_prior_value": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -1561,7 +1876,9 @@
       },
       {
         "metric_name": "Approximate dollar value of shares that may yet be purchased under the plans or programs",
-        "period_label": "Fiscal Q3 2024",
+        "period_label": "As of June 29, 2024",
+        "period_scope": "POINT_IN_TIME",
+        "metric_kind": "level",
         "value": {
           "value": "114074",
           "raw_text": "114,074",
@@ -1573,9 +1890,25 @@
             0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.727
+          "numerical_confidence": 0.941
         },
         "prior_value": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "cum_value": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "cum_prior_value": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -1596,99 +1929,83 @@
     ],
     "qualitative_highlights": [
       {
-        "category": "Product and Operating System Updates",
+        "category": "Product Launch",
         "summary": {
-          "value": "During the third quarter of 2024, the Company announced iPad Air, iPad Pro, and iOS 18, macOS Sequoia, iPadOS 18, watchOS 11, visionOS 2 and tvOS 18.",
-          "raw_text": "During the third quarter of 2024, the Company announced iPad Air, iPad Pro, and iOS 18, macOS Sequoia, iPadOS 18, watchOS 11, visionOS 2 and tvOS 18.",
+          "value": "During the third quarter of 2024, Apple announced iPad Air, iPad Pro, iOS 18, macOS Sequoia, iPadOS 18, watchOS 11, visionOS 2 and tvOS 18.",
+          "raw_text": "During the third quarter of 2024, Apple announced iPad Air, iPad Pro, iOS 18, macOS Sequoia, iPadOS 18, watchOS 11, visionOS 2 and tvOS 18.",
           "page": 16,
           "bbox": [
-            0.10784313725490197,
-            0.6136363636363636,
-            0.09558823529411764,
+            0.1511437908496732,
+            0.5934343434343434,
+            0.1380718954248366,
             0.010732323232323232
           ],
           "confidence": "high",
-          "numerical_confidence": 0.622
+          "numerical_confidence": 0.913
         }
       },
       {
-        "category": "AI",
+        "category": "Product Launch",
         "summary": {
-          "value": "The Company announced Apple Intelligence, a personal intelligence system that uses generative models and will be available on certain iPhone, Mac and iPad devices.",
-          "raw_text": "The Company announced Apple Intelligence, a personal intelligence system that uses generative models and will be available on certain iPhone, Mac and iPad devices.",
+          "value": "Apple announced Apple Intelligence, a personal intelligence system using generative models, available on certain iPhone, Mac and iPad devices and integrated into iOS 18, macOS Sequoia and iPadOS 18.",
+          "raw_text": "Apple announced Apple Intelligence, a personal intelligence system using generative models, available on certain iPhone, Mac and iPad devices and integrated into iOS 18, macOS Sequoia and iPadOS 18.",
           "page": 16,
           "bbox": [
             0.07924836601307189,
-            0.6748737373737373,
+            0.6755050505050505,
             0.8398692810457516,
-            0.010101010101010102
+            0.03598484848484849
           ],
           "confidence": "high",
-          "numerical_confidence": 0.88
+          "numerical_confidence": 0.919
         }
       },
       {
-        "category": "Services Growth",
+        "category": "Share Repurchase Program",
         "summary": {
-          "value": "Services net sales increased during the third quarter and first nine months of 2024 compared with the same periods in 2023 due primarily to higher net sales from advertising, the App Store and cloud services.",
-          "raw_text": "Services net sales increased during the third quarter and first nine months of 2024 compared with the same periods in 2023 due primarily to higher net sales from advertising, the App Store and cloud services.",
-          "page": 18,
+          "value": "During the nine months ended June 29, 2024, Apple repurchased 387 million shares of common stock for $70.0 billion.",
+          "raw_text": "During the nine months ended June 29, 2024, Apple repurchased 387 million shares of common stock for $70.0 billion.",
+          "page": 13,
+          "bbox": [
+            0.15604575163398693,
+            0.7203282828282829,
+            0.2369281045751634,
+            0.010101010101010102
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.881
+        }
+      },
+      {
+        "category": "Dividend Policy",
+        "summary": {
+          "value": "As of June 29, 2024, Apple's quarterly cash dividend was $0.25 per share.",
+          "raw_text": "As of June 29, 2024, Apple's quarterly cash dividend was $0.25 per share.",
+          "page": 20,
           "bbox": [
             0.07924836601307189,
-            0.6237373737373737,
-            0.8382352941176471,
+            0.6761363636363636,
+            0.8390522875816994,
+            0.023989898989898988
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.921
+        }
+      },
+      {
+        "category": "Manufacturing Purchase Obligations",
+        "summary": {
+          "value": "As of June 29, 2024, Apple had manufacturing purchase obligations of $38.4 billion, with $38.3 billion payable within 12 months.",
+          "raw_text": "As of June 29, 2024, Apple had manufacturing purchase obligations of $38.4 billion, with $38.3 billion payable within 12 months.",
+          "page": 20,
+          "bbox": [
+            0.07924836601307189,
+            0.5915404040404041,
+            0.8080065359477124,
             0.02335858585858586
           ],
           "confidence": "high",
-          "numerical_confidence": 0.88
-        }
-      },
-      {
-        "category": "Capital Return",
-        "summary": {
-          "value": "As of June 29, 2024, the Company's quarterly cash dividend was $0.25 per share; during the third quarter of 2024, the Company repurchased $26.0 billion of common stock and paid dividends and dividend equivalents of $3.9 billion.",
-          "raw_text": "As of June 29, 2024, the Company's quarterly cash dividend was $0.25 per share; during the third quarter of 2024, the Company repurchased $26.0 billion of common stock and paid dividends and dividend equivalents of $3.9 billion.",
-          "page": 20,
-          "bbox": [
-            0.4959150326797386,
-            0.6755050505050505,
-            0.42320261437908496,
-            0.010101010101010102
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.855
-        }
-      },
-      {
-        "category": "Regulatory Risk",
-        "summary": {
-          "value": "The EU Digital Markets Act investigations include preliminary findings that Apple's App Store rules are in breach of the DMA; if the Commission makes a final determination of violation, it may impose fines up to 10% of Apple's annual worldwide net sales.",
-          "raw_text": "The EU Digital Markets Act investigations include preliminary findings that Apple's App Store rules are in breach of the DMA; if the Commission makes a final determination of violation, it may impose fines up to 10% of Apple's annual worldwide net sales.",
-          "page": 22,
-          "bbox": [
-            0.5808823529411765,
-            0.1414141414141414,
-            0.3382352941176471,
-            0.010101010101010102
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.918
-        }
-      },
-      {
-        "category": "Antitrust Litigation",
-        "summary": {
-          "value": "The U.S. Department of Justice and state and district attorneys general filed a civil antitrust lawsuit against Apple alleging monopolization or attempted monopolization in the markets for performance smartphones and smartphones.",
-          "raw_text": "The U.S. Department of Justice and state and district attorneys general filed a civil antitrust lawsuit against Apple alleging monopolization or attempted monopolization in the markets for performance smartphones and smartphones.",
-          "page": 22,
-          "bbox": [
-            0.07924836601307189,
-            0.3484848484848485,
-            0.8398692810457516,
-            0.04924242424242424
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.908
+          "numerical_confidence": 0.677
         }
       }
     ]
@@ -1701,12 +2018,12 @@
         "q_net_sales": {
           "value": "37678",
           "raw_text": "37,678",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.5547385811805725,
-            0.1723484843969345,
-            0.044934630393981934,
-            0.00946970283985138
+            0.45098039507865906,
+            0.17171716690063477,
+            0.044117629528045654,
+            0.010732322931289673
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -1714,28 +2031,28 @@
         "q_prior_net_sales": {
           "value": "35383",
           "raw_text": "35,383",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.6593137383460999,
+            0.5441176295280457,
             0.1723484843969345,
             0.044934630393981934,
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "6",
           "raw_text": "6%",
           "page": 17,
           "bbox": [
-            0.6364378929138184,
-            0.22664141654968262,
-            0.028594791889190674,
-            0.008207067847251892
+            0.6356208920478821,
+            0.17171716690063477,
+            0.026960790157318115,
+            0.00946970283985138
           ],
           "confidence": "high",
-          "numerical_confidence": 0.988
+          "numerical_confidence": 0.993
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -1764,7 +2081,7 @@
             0.008838370442390442
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.994
         },
         "q_prior_operating_income": {
           "value": "13117",
@@ -1787,31 +2104,68 @@
           "confidence": null,
           "numerical_confidence": null
         },
+        "q_operating_income_fx_impact_millions": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_disclosed_operating_income_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
         "cum_net_sales": {
           "value": "125381",
           "raw_text": "125,381",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.7565359473228455,
-            0.17297980189323425,
-            0.049836575984954834,
-            0.0075757503509521484
+            0.6985294222831726,
+            0.17171716690063477,
+            0.05065357685089111,
+            0.010101020336151123
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
         },
         "cum_prior_net_sales": {
           "value": "122445",
           "raw_text": "122,445",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.8602941036224365,
-            0.17297980189323425,
-            0.05228757858276367,
-            0.008207067847251892
+            0.7908496856689453,
+            0.1723484843969345,
+            0.05392158031463623,
+            0.00946970283985138
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.992
+        },
+        "cum_disclosed_yoy_pct": {
+          "value": "2",
+          "raw_text": "2%",
+          "page": 17,
+          "bbox": [
+            0.8905228972434998,
+            0.1723484843969345,
+            0.0285947322845459,
+            0.008838385343551636
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.975
+        },
+        "cum_disclosed_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         },
         "cum_operating_income": {
           "value": "50640",
@@ -1824,7 +2178,7 @@
             0.007575765252113342
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.991
         },
         "cum_prior_operating_income": {
           "value": "44908",
@@ -1837,7 +2191,15 @@
             0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
+        },
+        "cum_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         }
       },
       {
@@ -1845,12 +2207,12 @@
         "q_net_sales": {
           "value": "21884",
           "raw_text": "21,884",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.5547385811805725,
-            0.24494948983192444,
-            0.04575163125991821,
-            0.008207082748413086
+            0.45098039507865906,
+            0.19128787517547607,
+            0.044117629528045654,
+            0.007575765252113342
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -1858,15 +2220,15 @@
         "q_prior_net_sales": {
           "value": "20205",
           "raw_text": "20,205",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.6584967374801636,
-            0.24368686974048615,
+            0.5441176295280457,
+            0.19065657258033752,
             0.044934630393981934,
-            0.010732308030128479
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "8",
@@ -1879,7 +2241,7 @@
             0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.986
+          "numerical_confidence": 0.99
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -1908,7 +2270,7 @@
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.996
+          "numerical_confidence": 0.995
         },
         "q_prior_operating_income": {
           "value": "7995",
@@ -1921,9 +2283,25 @@
             0.009469687938690186
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.994
         },
         "q_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_operating_income_fx_impact_millions": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_disclosed_operating_income_ex_fx_yoy_pct": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -1934,28 +2312,49 @@
         "cum_net_sales": {
           "value": "76404",
           "raw_text": "76,404",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.7638888955116272,
-            0.2443181872367859,
-            0.043300628662109375,
-            0.008838385343551636
+            0.7058823704719543,
+            0.19002525508403778,
+            0.044117629528045654,
+            0.009469687938690186
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
         },
         "cum_prior_net_sales": {
           "value": "71831",
           "raw_text": "71,831",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.8676470518112183,
-            0.2443181872367859,
-            0.04166668653488159,
-            0.008838385343551636
+            0.7990196347236633,
+            0.19128787517547607,
+            0.043300628662109375,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
+        },
+        "cum_disclosed_yoy_pct": {
+          "value": "6",
+          "raw_text": "6%",
+          "page": 17,
+          "bbox": [
+            0.891339898109436,
+            0.19065657258033752,
+            0.02777773141860962,
+            0.008207067847251892
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.972
+        },
+        "cum_disclosed_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         },
         "cum_operating_income": {
           "value": "31872",
@@ -1968,7 +2367,7 @@
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
         },
         "cum_prior_operating_income": {
           "value": "27380",
@@ -1981,7 +2380,15 @@
             0.009469687938690186
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
+        },
+        "cum_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         }
       },
       {
@@ -1989,12 +2396,12 @@
         "q_net_sales": {
           "value": "14728",
           "raw_text": "14,728",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.5555555820465088,
-            0.3156565725803375,
+            0.45179739594459534,
+            0.20896464586257935,
             0.043300628662109375,
-            0.009469687938690186
+            0.008207067847251892
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2002,12 +2409,12 @@
         "q_prior_net_sales": {
           "value": "15758",
           "raw_text": "15,758",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.6593137383460999,
-            0.3169191777706146,
-            0.044117629528045654,
-            0.007575780153274536
+            0.5449346303939819,
+            0.20770202577114105,
+            0.04248368740081787,
+            0.008838385343551636
           ],
           "confidence": "high",
           "numerical_confidence": 0.994
@@ -2023,7 +2430,7 @@
             0.010101020336151123
           ],
           "confidence": "high",
-          "numerical_confidence": 0.988
+          "numerical_confidence": 0.989
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2065,9 +2472,25 @@
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.995
         },
         "q_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_operating_income_fx_impact_millions": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_disclosed_operating_income_ex_fx_yoy_pct": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -2078,28 +2501,49 @@
         "cum_net_sales": {
           "value": "51919",
           "raw_text": "51,919",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.7630718946456909,
-            0.3162878751754761,
+            0.7058823704719543,
+            0.2083333283662796,
             0.044117629528045654,
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
         },
         "cum_prior_net_sales": {
           "value": "57475",
           "raw_text": "57,475",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.866830050945282,
-            0.3156565725803375,
-            0.044934630393981934,
-            0.009469687938690186
+            0.798202633857727,
+            0.20896464586257935,
+            0.04575163125991821,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
+        },
+        "cum_disclosed_yoy_pct": {
+          "value": "-10",
+          "raw_text": "(10)%",
+          "page": 17,
+          "bbox": [
+            0.8782680034637451,
+            0.20770202577114105,
+            0.04003262519836426,
+            0.011363625526428223
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.969
+        },
+        "cum_disclosed_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         },
         "cum_operating_income": {
           "value": "20884",
@@ -2112,7 +2556,7 @@
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.992
         },
         "cum_prior_operating_income": {
           "value": "24175",
@@ -2125,7 +2569,15 @@
             0.008207052946090698
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
+        },
+        "cum_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         }
       },
       {
@@ -2133,12 +2585,12 @@
         "q_net_sales": {
           "value": "5097",
           "raw_text": "5,097",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.5629084706306458,
-            0.3876262605190277,
-            0.03594774007797241,
-            0.010101020336151123
+            0.4591503143310547,
+            0.22727273404598236,
+            0.035947710275650024,
+            0.008207067847251892
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2146,12 +2598,12 @@
         "q_prior_net_sales": {
           "value": "4821",
           "raw_text": "4,821",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.6666666865348816,
-            0.3888888955116272,
-            0.03594768047332764,
-            0.0075757503509521484
+            0.5514705777168274,
+            0.22664141654968262,
+            0.03513073921203613,
+            0.008838385343551636
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2209,9 +2661,25 @@
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.994
         },
         "q_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_operating_income_fx_impact_millions": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_disclosed_operating_income_ex_fx_yoy_pct": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -2222,28 +2690,49 @@
         "cum_net_sales": {
           "value": "19126",
           "raw_text": "19,126",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.7638888955116272,
-            0.3888888955116272,
+            0.7066993713378906,
+            0.22727273404598236,
             0.044117629528045654,
-            0.0075757503509521484
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.992
         },
         "cum_prior_net_sales": {
           "value": "18752",
           "raw_text": "18,752",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.8684640526771545,
-            0.3888888955116272,
-            0.043300628662109375,
-            0.008207052946090698
+            0.7998365759849548,
+            0.22727273404598236,
+            0.04330068826675415,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
+        },
+        "cum_disclosed_yoy_pct": {
+          "value": "2",
+          "raw_text": "2%",
+          "page": 17,
+          "bbox": [
+            0.8905228972434998,
+            0.22664141654968262,
+            0.0285947322845459,
+            0.008207067847251892
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.983
+        },
+        "cum_disclosed_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         },
         "cum_operating_income": {
           "value": "9498",
@@ -2256,7 +2745,7 @@
             0.009469717741012573
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.993
         },
         "cum_prior_operating_income": {
           "value": "9073",
@@ -2269,7 +2758,15 @@
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
+        },
+        "cum_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         }
       },
       {
@@ -2277,12 +2774,12 @@
         "q_net_sales": {
           "value": "6390",
           "raw_text": "6,390",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.563725471496582,
-            0.4608585834503174,
-            0.03676474094390869,
-            0.008207082748413086
+            0.4591503143310547,
+            0.2443181872367859,
+            0.036764711141586304,
+            0.008207052946090698
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2290,15 +2787,15 @@
         "q_prior_net_sales": {
           "value": "5630",
           "raw_text": "5,630",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.6666666865348816,
-            0.46022728085517883,
+            0.5522875785827637,
+            0.2443181872367859,
             0.036764681339263916,
-            0.008838385343551636
+            0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.995
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "13",
@@ -2311,7 +2808,7 @@
             0.008207052946090698
           ],
           "confidence": "high",
-          "numerical_confidence": 0.99
+          "numerical_confidence": 0.991
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2353,9 +2850,25 @@
             0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
         },
         "q_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_operating_income_fx_impact_millions": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
+        },
+        "q_disclosed_operating_income_ex_fx_yoy_pct": {
           "value": null,
           "raw_text": null,
           "page": null,
@@ -2366,28 +2879,49 @@
         "cum_net_sales": {
           "value": "23275",
           "raw_text": "23,275",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.7630718946456909,
-            0.46022728085517883,
-            0.044117629528045654,
-            0.008838385343551636
+            0.7058823704719543,
+            0.24494948983192444,
+            0.044934630393981934,
+            0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.989
         },
         "cum_prior_net_sales": {
           "value": "23284",
           "raw_text": "23,284",
-          "page": 15,
+          "page": 17,
           "bbox": [
-            0.8676470518112183,
-            0.46022728085517883,
+            0.7990196347236633,
+            0.24494948983192444,
             0.044934630393981934,
-            0.009469687938690186
+            0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.989
+          "numerical_confidence": 0.927
+        },
+        "cum_disclosed_yoy_pct": {
+          "value": "0",
+          "raw_text": "\u2015%",
+          "page": 17,
+          "bbox": [
+            0.883169949054718,
+            0.24368686974048615,
+            0.03513067960739136,
+            0.008838370442390442
+          ],
+          "confidence": "low",
+          "numerical_confidence": 0.108
+        },
+        "cum_disclosed_ex_fx_yoy_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         },
         "cum_operating_income": {
           "value": "9995",
@@ -2400,7 +2934,7 @@
             0.010100990533828735
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.993
         },
         "cum_prior_operating_income": {
           "value": "9447",
@@ -2413,7 +2947,15 @@
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.992
+        },
+        "cum_disclosed_operating_margin_pct": {
+          "value": null,
+          "raw_text": null,
+          "page": null,
+          "bbox": null,
+          "confidence": null,
+          "numerical_confidence": null
         }
       }
     ],
@@ -2428,7 +2970,7 @@
         0.009469696969697017
       ],
       "confidence": "high",
-      "numerical_confidence": 0.99
+      "numerical_confidence": 0.985
     },
     "segment_operating_income_reconciliation": [
       {
@@ -2457,7 +2999,7 @@
             0.009469687938690186
           ],
           "confidence": "high",
-          "numerical_confidence": 0.982
+          "numerical_confidence": 0.983
         },
         "cum_amount": {
           "value": "-23605",
@@ -2470,7 +3012,7 @@
             0.009469747543334961
           ],
           "confidence": "high",
-          "numerical_confidence": 0.979
+          "numerical_confidence": 0.985
         },
         "cum_prior_amount": {
           "value": "-22608",
@@ -2483,7 +3025,7 @@
             0.009469687938690186
           ],
           "confidence": "high",
-          "numerical_confidence": 0.961
+          "numerical_confidence": 0.978
         }
       },
       {
@@ -2538,22 +3080,22 @@
             0.010101020336151123
           ],
           "confidence": "high",
-          "numerical_confidence": 0.984
+          "numerical_confidence": 0.985
         }
       }
     ],
     "consolidated_net_sales_q": {
       "value": "85777",
       "raw_text": "85,777",
-      "page": 4,
+      "page": 17,
       "bbox": [
-        0.5547385620915033,
-        0.2840909090909091,
-        0.044117647058823484,
-        0.008207070707070718
+        0.45098039215686275,
+        0.26325757575757575,
+        0.04411764705882354,
+        0.007575757575757569
       ],
       "confidence": "high",
-      "numerical_confidence": 0.994
+      "numerical_confidence": 0.989
     },
     "consolidated_operating_income_q": {
       "value": "25352",
@@ -2566,7 +3108,7 @@
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.991
+      "numerical_confidence": 0.989
     },
     "disaggregated_revenue_categories": [
       {
@@ -2574,12 +3116,12 @@
         "q_net_sales": {
           "value": "39296",
           "raw_text": "39,296",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.5555555820465088,
-            0.47032827138900757,
-            0.044934630393981934,
-            0.008838385343551636
+            0.45098039507865906,
+            0.17171716690063477,
+            0.044117629528045654,
+            0.010732322931289673
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2587,28 +3129,28 @@
         "q_prior_net_sales": {
           "value": "39669",
           "raw_text": "39,669",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.6593137383460999,
-            0.4709596037864685,
-            0.043300628662109375,
-            0.008207052946090698
+            0.5441176295280457,
+            0.1723484843969345,
+            0.044934630393981934,
+            0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "-1",
-          "raw_text": "(2)%",
+          "raw_text": "(1)%",
           "page": 18,
           "bbox": [
             0.6307189464569092,
-            0.22664141654968262,
-            0.033496737480163574,
+            0.1723484843969345,
+            0.030228793621063232,
             0.01010100543498993
           ],
           "confidence": "high",
-          "numerical_confidence": 0.981
+          "numerical_confidence": 0.991
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2621,28 +3163,28 @@
         "cum_net_sales": {
           "value": "154961",
           "raw_text": "154,961",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.7565359473228455,
-            0.469696968793869,
+            0.6985294222831726,
+            0.1723484843969345,
             0.049836575984954834,
-            0.010101020336151123
+            0.01010100543498993
           ],
           "confidence": "high",
-          "numerical_confidence": 0.992
+          "numerical_confidence": 0.988
         },
         "cum_prior_net_sales": {
           "value": "156778",
           "raw_text": "156,778",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.8602941036224365,
-            0.4709596037864685,
-            0.05147057771682739,
-            0.008207052946090698
+            0.790032684803009,
+            0.1723484843969345,
+            0.05310457944869995,
+            0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.991
+          "numerical_confidence": 0.989
         }
       },
       {
@@ -2650,41 +3192,41 @@
         "q_net_sales": {
           "value": "7009",
           "raw_text": "7,009",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.5629084706306458,
-            0.4898989796638489,
-            0.03676474094390869,
-            0.008207082748413086
+            0.4591503143310547,
+            0.19128787517547607,
+            0.036764711141586304,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.995
         },
         "q_prior_net_sales": {
           "value": "6840",
           "raw_text": "6,840",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.6674836874008179,
-            0.4892676770687103,
-            0.036764681339263916,
-            0.008838385343551636
+            0.5522875785827637,
+            0.19065657258033752,
+            0.03594774007797241,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.992
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "2",
           "raw_text": "2%",
           "page": 18,
           "bbox": [
-            0.6356208920478821,
+            0.8905228972434998,
             0.19065657258033752,
-            0.028594791889190674,
+            0.0285947322845459,
             0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.966
+          "numerical_confidence": 0.992
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2697,28 +3239,28 @@
         "cum_net_sales": {
           "value": "22240",
           "raw_text": "22,240",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.7630718946456909,
-            0.4898989796638489,
+            0.7058823704719543,
+            0.19128787517547607,
             0.044934630393981934,
-            0.008207082748413086
+            0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.989
         },
         "cum_prior_net_sales": {
           "value": "21743",
           "raw_text": "21,743",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.866830050945282,
-            0.4898989796638489,
+            0.798202633857727,
+            0.19128787517547607,
             0.04575163125991821,
-            0.008207082748413086
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.989
+          "numerical_confidence": 0.939
         }
       },
       {
@@ -2726,12 +3268,12 @@
         "q_net_sales": {
           "value": "7162",
           "raw_text": "7,162",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.5629084706306458,
-            0.5082070827484131,
-            0.03594774007797241,
-            0.008838355541229248
+            0.4591503143310547,
+            0.20770202577114105,
+            0.03513073921203613,
+            0.009469687938690186
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2739,12 +3281,12 @@
         "q_prior_net_sales": {
           "value": "5791",
           "raw_text": "5,791",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.6666666865348816,
-            0.5088383555412292,
-            0.03594768047332764,
-            0.007575809955596924
+            0.5522875785827637,
+            0.2083333283662796,
+            0.034313738346099854,
+            0.007575765252113342
           ],
           "confidence": "high",
           "numerical_confidence": 0.994
@@ -2760,7 +3302,7 @@
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.988
+          "numerical_confidence": 0.992
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2773,28 +3315,28 @@
         "cum_net_sales": {
           "value": "19744",
           "raw_text": "19,744",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.7647058963775635,
-            0.5088383555412292,
+            0.7066993713378906,
+            0.2083333283662796,
             0.043300628662109375,
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.99
         },
         "cum_prior_net_sales": {
           "value": "21857",
           "raw_text": "21,857",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.866830050945282,
-            0.5088383555412292,
-            0.044934630393981934,
+            0.7990196347236633,
+            0.2083333283662796,
+            0.044117629528045654,
             0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.992
+          "numerical_confidence": 0.983
         }
       },
       {
@@ -2802,12 +3344,12 @@
         "q_net_sales": {
           "value": "8097",
           "raw_text": "8,097",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.563725471496582,
-            0.5265151262283325,
-            0.03594774007797241,
-            0.008207082748413086
+            0.4591503143310547,
+            0.22727273404598236,
+            0.035947710275650024,
+            0.008207067847251892
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2815,15 +3357,15 @@
         "q_prior_net_sales": {
           "value": "8284",
           "raw_text": "8,284",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.6674836874008179,
-            0.5265151262283325,
-            0.03594768047332764,
-            0.008838415145874023
+            0.5522875785827637,
+            0.22727273404598236,
+            0.03594774007797241,
+            0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.992
+          "numerical_confidence": 0.994
         },
         "q_disclosed_yoy_pct": {
           "value": "-2",
@@ -2836,7 +3378,7 @@
             0.01010100543498993
           ],
           "confidence": "high",
-          "numerical_confidence": 0.981
+          "numerical_confidence": 0.99
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2849,28 +3391,28 @@
         "cum_net_sales": {
           "value": "27963",
           "raw_text": "27,963",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.7630718946456909,
-            0.5265151262283325,
-            0.044934630393981934,
-            0.008838415145874023
+            0.7050653696060181,
+            0.22727273404598236,
+            0.04575163125991821,
+            0.008207067847251892
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.991
         },
         "cum_prior_net_sales": {
           "value": "30523",
           "raw_text": "30,523",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.8676470518112183,
-            0.5265151262283325,
+            0.7990196347236633,
+            0.22727273404598236,
             0.044934630393981934,
-            0.008838415145874023
+            0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.993
+          "numerical_confidence": 0.987
         }
       },
       {
@@ -2878,12 +3420,12 @@
         "q_net_sales": {
           "value": "24213",
           "raw_text": "24,213",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.5547385811805725,
-            0.5435606241226196,
-            0.044117629528045654,
-            0.009469687938690186
+            0.4501633942127228,
+            0.24368686974048615,
+            0.04411765933036804,
+            0.008838370442390442
           ],
           "confidence": "high",
           "numerical_confidence": 0.995
@@ -2891,12 +3433,12 @@
         "q_prior_net_sales": {
           "value": "21213",
           "raw_text": "21,213",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.6584967374801636,
-            0.5435606241226196,
-            0.044117629528045654,
-            0.009469687938690186
+            0.5433006286621094,
+            0.2443181872367859,
+            0.04575163125991821,
+            0.008207052946090698
           ],
           "confidence": "high",
           "numerical_confidence": 0.994
@@ -2912,7 +3454,7 @@
             0.0075757503509521484
           ],
           "confidence": "high",
-          "numerical_confidence": 0.987
+          "numerical_confidence": 0.993
         },
         "q_disclosed_ex_fx_yoy_pct": {
           "value": null,
@@ -2925,28 +3467,28 @@
         "cum_net_sales": {
           "value": "71197",
           "raw_text": "71,197",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.7638888955116272,
-            0.5448232293128967,
-            0.044117629528045654,
-            0.0075757503509521484
+            0.7058823704719543,
+            0.2443181872367859,
+            0.043300628662109375,
+            0.008838385343551636
           ],
           "confidence": "high",
-          "numerical_confidence": 0.994
+          "numerical_confidence": 0.99
         },
         "cum_prior_net_sales": {
           "value": "62886",
           "raw_text": "62,886",
-          "page": 9,
+          "page": 18,
           "bbox": [
-            0.8676470518112183,
-            0.5448232293128967,
+            0.7990196347236633,
+            0.24494948983192444,
             0.044934630393981934,
-            0.0075757503509521484
+            0.008207082748413086
           ],
           "confidence": "high",
-          "numerical_confidence": 0.992
+          "numerical_confidence": 0.987
         }
       }
     ]
@@ -2994,6 +3536,14 @@
       "confidence": null,
       "numerical_confidence": null
     },
+    "q_prior_ppe_sales_and_incentives_proceeds": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
     "cum_operating_cash_flow": {
       "value": "91443",
       "raw_text": "91,443",
@@ -3005,7 +3555,7 @@
         0.007575757575757569
       ],
       "confidence": "high",
-      "numerical_confidence": 0.991
+      "numerical_confidence": 0.989
     },
     "cum_prior_operating_cash_flow": {
       "value": "88945",
@@ -3018,7 +3568,7 @@
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.993
+      "numerical_confidence": 0.992
     },
     "cum_gross_capex_ppe_purchases": {
       "value": "6539",
@@ -3031,7 +3581,7 @@
         0.010732323232323204
       ],
       "confidence": "high",
-      "numerical_confidence": 0.991
+      "numerical_confidence": 0.989
     },
     "cum_prior_gross_capex_ppe_purchases": {
       "value": "8796",
@@ -3044,9 +3594,17 @@
         0.010101010101010055
       ],
       "confidence": "high",
-      "numerical_confidence": 0.99
+      "numerical_confidence": 0.987
     },
     "cum_ppe_sales_and_incentives_proceeds": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "cum_prior_ppe_sales_and_incentives_proceeds": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3062,7 +3620,48 @@
       "confidence": null,
       "numerical_confidence": null
     },
+    "prior_net_capex_disclosed_ttm": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "ttm_equipment_finance_leases": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "ttm_prior_equipment_finance_leases": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "ttm_other_finance_lease_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "ttm_prior_other_finance_lease_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
     "free_cash_flow_variants": [],
+    "bs_prior_period_date": "2023-09-30",
     "cfs_ending_cash_and_restricted_cash": {
       "value": "26635",
       "raw_text": "26,635",
@@ -3074,7 +3673,20 @@
         0.008838383838383868
       ],
       "confidence": "high",
-      "numerical_confidence": 0.989
+      "numerical_confidence": 0.994
+    },
+    "cfs_prior_ending_cash_and_restricted_cash": {
+      "value": "29898",
+      "raw_text": "29,898",
+      "page": 8,
+      "bbox": [
+        0.8676470588235294,
+        0.8213383838383839,
+        0.044117647058823484,
+        0.008207070707070718
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.993
     },
     "bs_cash_and_cash_equivalents": {
       "value": "25565",
@@ -3087,7 +3699,20 @@
         0.00883838383838384
       ],
       "confidence": "high",
-      "numerical_confidence": 0.995
+      "numerical_confidence": 0.994
+    },
+    "bs_prior_cash_and_cash_equivalents": {
+      "value": "29965",
+      "raw_text": "29,965",
+      "page": 6,
+      "bbox": [
+        0.8676470588235294,
+        0.19255050505050506,
+        0.04493464052287577,
+        0.00883838383838384
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.994
     },
     "bs_current_marketable_securities": {
       "value": "36236",
@@ -3102,6 +3727,19 @@
       "confidence": "high",
       "numerical_confidence": 0.995
     },
+    "bs_prior_current_marketable_securities": {
+      "value": "31590",
+      "raw_text": "31,590",
+      "page": 6,
+      "bbox": [
+        0.8676470588235294,
+        0.21085858585858586,
+        0.044117647058823484,
+        0.00883838383838384
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.994
+    },
     "bs_non_current_marketable_securities": {
       "value": "91240",
       "raw_text": "91,240",
@@ -3113,20 +3751,46 @@
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.993
+      "numerical_confidence": 0.979
+    },
+    "bs_prior_non_current_marketable_securities": {
+      "value": "100544",
+      "raw_text": "100,544",
+      "page": 6,
+      "bbox": [
+        0.8602941176470589,
+        0.3547979797979798,
+        0.05147058823529416,
+        0.008207070707070718
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.991
     },
     "restricted_marketable_securities_amount": {
       "value": "14100",
       "raw_text": "14100",
       "page": 11,
       "bbox": [
-        0.6797385620915033,
-        0.4457070707070707,
-        0.06454248366013073,
-        0.008207070707070708
+        0.6715686274509803,
+        0.4463383838383838,
+        0.0718954248366013,
+        0.008838383838383838
       ],
       "confidence": "high",
-      "numerical_confidence": 0.962
+      "numerical_confidence": 0.979
+    },
+    "prior_restricted_marketable_securities_amount": {
+      "value": "13800",
+      "raw_text": "13800",
+      "page": 11,
+      "bbox": [
+        0.7818627450980392,
+        0.4463383838383838,
+        0.07679738562091504,
+        0.008838383838383838
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.982
     },
     "restricted_securities_footnote": {
       "value": "As of June 29, 2024 and September 30, 2023, total marketable securities included $14.1 billion and $13.8 billion, respectively, that were restricted from general use, related to the State Aid Decision (refer to Note 6, \u201cIncome Taxes\u201d) and other agreements.",
@@ -3139,7 +3803,7 @@
         0.03282828282828282
       ],
       "confidence": "high",
-      "numerical_confidence": 0.954
+      "numerical_confidence": 0.959
     },
     "bs_total_current_assets": {
       "value": "125435",
@@ -3152,7 +3816,7 @@
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.995
+      "numerical_confidence": 0.994
     },
     "bs_total_non_current_assets": {
       "value": "206177",
@@ -3165,7 +3829,7 @@
         0.007575757575757569
       ],
       "confidence": "high",
-      "numerical_confidence": 0.994
+      "numerical_confidence": 0.993
     },
     "bs_total_assets": {
       "value": "331612",
@@ -3174,7 +3838,7 @@
       "bbox": [
         0.738562091503268,
         0.4255050505050505,
-        0.05473856209150327,
+        0.05228758169934641,
         0.010101010101010102
       ],
       "confidence": "high",
@@ -3204,6 +3868,19 @@
         0.007575757575757569
       ],
       "confidence": "high",
+      "numerical_confidence": 0.992
+    },
+    "bs_prior_current_term_debt": {
+      "value": "9822",
+      "raw_text": "9,822",
+      "page": 6,
+      "bbox": [
+        0.875,
+        0.5707070707070707,
+        0.03839869281045749,
+        0.008207070707070718
+      ],
+      "confidence": "high",
       "numerical_confidence": 0.994
     },
     "bs_commercial_paper": {
@@ -3217,7 +3894,20 @@
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.992
+      "numerical_confidence": 0.994
+    },
+    "bs_prior_commercial_paper": {
+      "value": "5985",
+      "raw_text": "5,985",
+      "page": 6,
+      "bbox": [
+        0.8758169934640523,
+        0.553030303030303,
+        0.03594771241830064,
+        0.008207070707070718
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.995
     },
     "bs_long_term_debt": {
       "value": "86196",
@@ -3226,13 +3916,34 @@
       "bbox": [
         0.7475490196078431,
         0.6433080808080808,
-        0.044117647058823484,
+        0.04493464052287577,
         0.008207070707070718
       ],
       "confidence": "high",
-      "numerical_confidence": 0.994
+      "numerical_confidence": 0.993
+    },
+    "bs_prior_long_term_debt": {
+      "value": "95281",
+      "raw_text": "95,281",
+      "page": 6,
+      "bbox": [
+        0.8676470588235294,
+        0.6426767676767676,
+        0.042483660130718914,
+        0.008207070707070718
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.989
     },
     "bs_long_term_lease_liabilities": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "bs_prior_long_term_lease_liabilities": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3251,7 +3962,7 @@
         0.009469696969697017
       ],
       "confidence": "high",
-      "numerical_confidence": 0.979
+      "numerical_confidence": 0.889
     },
     "bs_total_liabilities": {
       "value": "264904",
@@ -3264,7 +3975,7 @@
         0.008838383838383868
       ],
       "confidence": "high",
-      "numerical_confidence": 0.994
+      "numerical_confidence": 0.992
     },
     "bs_total_stockholders_equity": {
       "value": "66708",
@@ -3281,16 +3992,16 @@
     },
     "bs_total_liabilities_and_equity": {
       "value": "331612",
-      "raw_text": "331612",
+      "raw_text": "331,612",
       "page": 6,
       "bbox": [
         0.738562091503268,
-        0.851010101010101,
-        0.05473856209150327,
+        0.8686868686868687,
+        0.05228758169934641,
         0.00946969696969697
       ],
       "confidence": "high",
-      "numerical_confidence": 0.995
+      "numerical_confidence": 0.994
     },
     "footnote_total_term_debt_billions": {
       "value": "98.3",
@@ -3303,9 +4014,17 @@
         0.011363636363636354
       ],
       "confidence": "high",
-      "numerical_confidence": 0.973
+      "numerical_confidence": 0.958
     },
     "q_long_term_debt_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "q_prior_long_term_debt_repayments": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3324,9 +4043,56 @@
         0.009469696969697017
       ],
       "confidence": "high",
-      "numerical_confidence": 0.982
+      "numerical_confidence": 0.986
+    },
+    "cum_prior_long_term_debt_repayments": {
+      "value": "11151",
+      "raw_text": "(11,151)",
+      "page": 8,
+      "bbox": [
+        0.8627450980392157,
+        0.7121212121212122,
+        0.054738562091503296,
+        0.010101010101010055
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.984
+    },
+    "cum_commercial_paper_repayments_net": {
+      "value": "2985",
+      "raw_text": "(2,985)",
+      "page": 8,
+      "bbox": [
+        0.7508169934640523,
+        0.7297979797979798,
+        0.04656862745098045,
+        0.010101010101010055
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.983
+    },
+    "cum_prior_commercial_paper_repayments_net": {
+      "value": "5971",
+      "raw_text": "(5,971)",
+      "page": 8,
+      "bbox": [
+        0.8709150326797386,
+        0.7310606060606061,
+        0.04575163398692805,
+        0.009469696969697017
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.989
     },
     "q_finance_lease_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "q_prior_finance_lease_principal_repayments": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3342,6 +4108,14 @@
       "confidence": null,
       "numerical_confidence": null
     },
+    "cum_prior_finance_lease_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
     "q_financing_obligations_principal_repayments": {
       "value": null,
       "raw_text": null,
@@ -3350,7 +4124,23 @@
       "confidence": null,
       "numerical_confidence": null
     },
+    "q_prior_financing_obligations_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
     "cum_financing_obligations_principal_repayments": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "cum_prior_financing_obligations_principal_repayments": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3369,7 +4159,20 @@
         0.010732323232323204
       ],
       "confidence": "high",
-      "numerical_confidence": 0.948
+      "numerical_confidence": 0.96
+    },
+    "cum_prior_common_stock_repurchased_cfs": {
+      "value": "56547",
+      "raw_text": "(56,547)",
+      "page": 8,
+      "bbox": [
+        0.8619281045751634,
+        0.6761363636363636,
+        0.054738562091503296,
+        0.010732323232323204
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.985
     },
     "cum_dividends_paid_cfs": {
       "value": "11430",
@@ -3382,7 +4185,20 @@
         0.009469696969697017
       ],
       "confidence": "high",
-      "numerical_confidence": 0.973
+      "numerical_confidence": 0.989
+    },
+    "cum_prior_dividends_paid_cfs": {
+      "value": "11267",
+      "raw_text": "(11,267)",
+      "page": 8,
+      "bbox": [
+        0.8627450980392157,
+        0.6584595959595959,
+        0.054738562091503296,
+        0.010101010101010055
+      ],
+      "confidence": "high",
+      "numerical_confidence": 0.992
     },
     "off_balance_sheet_purchase_obligations_billions": {
       "value": "38.4",
@@ -3395,7 +4211,7 @@
         0.010732323232323204
       ],
       "confidence": "high",
-      "numerical_confidence": 0.965
+      "numerical_confidence": 0.974
     }
   },
   "guidance": {
@@ -3427,6 +4243,14 @@
       "numerical_confidence": null
     },
     "revenue_yoy_pct_high": {
+      "value": null,
+      "raw_text": null,
+      "page": null,
+      "bbox": null,
+      "confidence": null,
+      "numerical_confidence": null
+    },
+    "prior_period_revenue_benchmark": {
       "value": null,
       "raw_text": null,
       "page": null,
@@ -3466,132 +4290,86 @@
       "confidence": null,
       "numerical_confidence": null
     },
-    "fx_and_calendar_assumptions": [
-      {
-        "value": "The Company's fiscal year is the 52- or 53-week period that ends on the last Saturday of September; fiscal years 2024 and 2023 span 52 and 53 weeks, respectively.",
-        "raw_text": "The Company's fiscal year is the 52- or 53-week period that ends on the last Saturday of September; fiscal years 2024 and 2023 span 52 and 53 weeks, respectively.",
-        "page": 16,
-        "bbox": [
-          0.3161764705882353,
-          0.7859848484848485,
-          0.5220588235294118,
-          0.010101010101010102
-        ],
-        "confidence": "low",
-        "numerical_confidence": 0.068
-      }
-    ],
+    "fx_and_calendar_assumptions": [],
     "qualitative_outlook_and_risks": [
       {
-        "category": "Forward-Looking Statements",
-        "summary": {
-          "value": "The Form 10-Q contains forward-looking statements that involve risks and uncertainties, including potential future impact of macroeconomic conditions on the Company's business and results of operations.",
-          "raw_text": "The Form 10-Q contains forward-looking statements that involve risks and uncertainties, including potential future impact of macroeconomic conditions on the Company's business and results of operations.",
-          "page": 16,
-          "bbox": [
-            0.0784313725490196,
-            0.09154040404040405,
-            0.7222222222222222,
-            0.010101010101010102
-          ],
-          "confidence": "low",
-          "numerical_confidence": 0.078
-        }
-      },
-      {
-        "category": "Business Seasonality and Product Introductions",
-        "summary": {
-          "value": "The Company has historically experienced higher net sales in its first quarter compared with other quarters due in part to seasonal holiday demand, and new product and service introductions can significantly impact net sales, cost of sales and operating expenses.",
-          "raw_text": "The Company has historically experienced higher net sales in its first quarter compared with other quarters due in part to seasonal holiday demand, and new product and service introductions can significantly impact net sales, cost of sales and operating expenses.",
-          "page": 16,
-          "bbox": [
-            0.29411764705882354,
-            0.5233585858585859,
-            0.625,
-            0.010101010101010102
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.702
-        }
-      },
-      {
-        "category": "Macroeconomic Conditions",
-        "summary": {
-          "value": "Macroeconomic conditions, including inflation, interest rates and currency fluctuations, have directly and indirectly impacted, and could in the future materially impact, the Company's results of operations and financial condition.",
-          "raw_text": "Macroeconomic conditions, including inflation, interest rates and currency fluctuations, have directly and indirectly impacted, and could in the future materially impact, the Company's results of operations and financial condition.",
-          "page": 16,
-          "bbox": [
-            0.08006535947712418,
-            0.8453282828282829,
-            0.8390522875816995,
-            0.023989898989898895
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.646
-        }
-      },
-      {
-        "category": "Margin Commentary",
-        "summary": {
-          "value": "The Company believes gross margins will be subject to volatility and downward pressure due to a variety of factors discussed in Risk Factors.",
-          "raw_text": "The Company believes gross margins will be subject to volatility and downward pressure due to a variety of factors discussed in Risk Factors.",
-          "page": 19,
-          "bbox": [
-            0.07924836601307189,
-            0.5763888888888888,
-            0.8374183006535948,
-            0.03787878787878788
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.91
-        }
-      },
-      {
-        "category": "Capital Return",
-        "summary": {
-          "value": "The Company intends to increase its dividend on an annual basis, subject to declaration by the Board of Directors.",
-          "raw_text": "The Company intends to increase its dividend on an annual basis, subject to declaration by the Board of Directors.",
-          "page": 20,
-          "bbox": [
-            0.08088235294117647,
-            0.6906565656565656,
-            0.8398692810457515,
-            0.02146464646464652
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.511
-        }
-      },
-      {
-        "category": "Regulatory Risk",
-        "summary": {
-          "value": "The EU Digital Markets Act investigations include preliminary findings that Apple's App Store rules are in breach of the DMA; if the Commission makes a final determination of violation, it may impose fines up to 10% of Apple's annual worldwide net sales.",
-          "raw_text": "The EU Digital Markets Act investigations include preliminary findings that Apple's App Store rules are in breach of the DMA; if the Commission makes a final determination of violation, it may impose fines up to 10% of Apple's annual worldwide net sales.",
-          "page": 22,
-          "bbox": [
-            0.5800653594771242,
-            0.1414141414141414,
-            0.33905228758169936,
-            0.00946969696969697
-          ],
-          "confidence": "high",
-          "numerical_confidence": 0.883
-        }
-      },
-      {
-        "category": "Income Tax Contingency",
+        "category": "Tax Contingency",
         "summary": {
           "value": "A decision from the European Court of Justice on the State Aid Decision is expected in the fourth quarter of 2024.",
           "raw_text": "A decision from the European Court of Justice on the State Aid Decision is expected in the fourth quarter of 2024.",
           "page": 13,
           "bbox": [
-            0.7344771241830066,
+            0.07924836601307189,
             0.19444444444444445,
-            0.1854575163398693,
+            0.8390522875816994,
+            0.02462121212121212
+          ],
+          "confidence": "low",
+          "numerical_confidence": 0.412
+        }
+      },
+      {
+        "category": "Tax Contingency",
+        "summary": {
+          "value": "As of June 29, 2024, total marketable securities included $14.1 billion restricted from general use related to the State Aid Decision and other agreements.",
+          "raw_text": "As of June 29, 2024, total marketable securities included $14.1 billion restricted from general use related to the State Aid Decision and other agreements.",
+          "page": 11,
+          "bbox": [
+            0.18137254901960784,
+            0.4463383838383838,
+            0.08905228758169935,
+            0.008838383838383838
+          ],
+          "confidence": "low",
+          "numerical_confidence": 0.099
+        }
+      },
+      {
+        "category": "Regulatory Contingency",
+        "summary": {
+          "value": "If the Commission makes a final determination that there has been a violation of the DMA, it may impose fines up to 10% of Apple's annual worldwide net sales.",
+          "raw_text": "If the Commission makes a final determination that there has been a violation of the DMA, it may impose fines up to 10% of Apple's annual worldwide net sales.",
+          "page": 22,
+          "bbox": [
+            0.07924836601307189,
+            0.22348484848484848,
+            0.8398692810457516,
+            0.03851010101010101
+          ],
+          "confidence": "high",
+          "numerical_confidence": 0.908
+        }
+      },
+      {
+        "category": "Accounting Standard Adoption",
+        "summary": {
+          "value": "Apple will adopt ASU 2023-09 in its fourth quarter of 2026 using a prospective transition method.",
+          "raw_text": "Apple will adopt ASU 2023-09 in its fourth quarter of 2026 using a prospective transition method.",
+          "page": 20,
+          "bbox": [
+            0.14624183006535948,
+            0.8964646464646465,
+            0.5849673202614379,
             0.010732323232323232
           ],
           "confidence": "low",
-          "numerical_confidence": 0.262
+          "numerical_confidence": 0.125
+        }
+      },
+      {
+        "category": "Accounting Standard Adoption",
+        "summary": {
+          "value": "Apple will adopt ASU 2023-07 in its fourth quarter of 2025 using a retrospective transition method.",
+          "raw_text": "Apple will adopt ASU 2023-07 in its fourth quarter of 2025 using a retrospective transition method.",
+          "page": 21,
+          "bbox": [
+            0.07924836601307189,
+            0.12878787878787878,
+            0.8390522875816994,
+            0.023989898989898988
+          ],
+          "confidence": "low",
+          "numerical_confidence": 0.03
         }
       }
     ]

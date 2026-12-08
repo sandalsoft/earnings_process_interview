@@ -47,6 +47,14 @@ class SegmentMetricRow(ReductoBaseModel):
         default_factory=CitedNumber,
         description="Disclosed quarterly segment operating margin (% of segment net sales, e.g., 8.0, 3.0, 36.9 on Amazon p. 11) ONLY IF explicitly printed; otherwise null.",
     )
+    q_operating_income_fx_impact_millions: CitedNumber = Field(
+        default_factory=CitedNumber,
+        description="Disclosed quarterly foreign-exchange impact (favorable positive, unfavorable parenthesized negative) on this segment's operating income in $ millions if printed (e.g., Amazon p. 11 Q4 2024: North America -49, International 6, AWS 57); otherwise null.",
+    )
+    q_disclosed_operating_income_ex_fx_yoy_pct: CitedNumber = Field(
+        default_factory=CitedNumber,
+        description="Disclosed quarterly segment operating income YoY % growth excluding FX impact if printed (e.g., Amazon p. 11 Q4 2024: North America 44, International null/N/A, AWS 48); otherwise null.",
+    )
     cum_net_sales: CitedNumber = Field(
         default_factory=CitedNumber,
         description="Cumulative period (FY 12M or 9M YTD) net sales for this segment in $ millions.",
@@ -55,6 +63,14 @@ class SegmentMetricRow(ReductoBaseModel):
         default_factory=CitedNumber,
         description="Prior-year cumulative period (FY 12M or 9M YTD) net sales for this segment in $ millions.",
     )
+    cum_disclosed_yoy_pct: CitedNumber = Field(
+        default_factory=CitedNumber,
+        description="Disclosed cumulative (FY 12M or 9M YTD) segment net sales YoY % change if printed (e.g., Amazon p. 8: 10, 9, 19; Apple p. 17: 2, 6, -10, 2, 0); otherwise null.",
+    )
+    cum_disclosed_ex_fx_yoy_pct: CitedNumber = Field(
+        default_factory=CitedNumber,
+        description="Disclosed cumulative (FY 12M or 9M YTD) segment net sales YoY % change excluding FX if printed (e.g., Amazon p. 1 International FY24 ex-FX sales growth: 10); otherwise null.",
+    )
     cum_operating_income: CitedNumber = Field(
         default_factory=CitedNumber,
         description="Cumulative period (FY 12M or 9M YTD) segment operating income (loss) in $ millions. Preserve negative signs for parenthesized losses!",
@@ -62,6 +78,10 @@ class SegmentMetricRow(ReductoBaseModel):
     cum_prior_operating_income: CitedNumber = Field(
         default_factory=CitedNumber,
         description="Prior-year cumulative period (FY 12M or 9M YTD) segment operating income (loss) in $ millions. Preserve negative signs for parenthesized losses!",
+    )
+    cum_disclosed_operating_margin_pct: CitedNumber = Field(
+        default_factory=CitedNumber,
+        description="Disclosed cumulative / TTM segment operating margin (% of segment net sales, e.g., Amazon p. 11 TTM Q4 2024: 6.4, 2.7, 37.0) ONLY IF explicitly printed; otherwise null.",
     )
 
 

@@ -334,7 +334,9 @@ class ReductoBaseModel(BaseModel):
                 # Only unwrap if the target field itself is not a nested ReductoBaseModel
                 inner = val["value"]
                 if not isinstance(inner, dict):
-                    cleaned[field_name] = inner
+                    cleaned[field_name] = False if (inner is None and ann is bool) else inner
+            elif val is None and ann is bool:
+                cleaned[field_name] = False
             elif isinstance(val, list) and _annotation_is_list_of_scalars(ann):
                 cleaned[field_name] = [
                     item["value"]
@@ -348,13 +350,13 @@ class ReductoBaseModel(BaseModel):
 
 
 class CitedHighlight(ReductoBaseModel):
-    """Factual qualitative highlight or risk item with citation provenance."""
+    """Factual qualitative highlight or contingency item with citation provenance."""
 
     category: str = Field(
-        description="Short factual category tag (e.g., 'AI & Cloud Infrastructure', 'Capital Return', 'Regulatory Risk', 'Margin Commentary')."
+        description="Short factual category tag (e.g., 'AWS Customer Agreements', 'Cloud Regions', 'Product Launch', 'Media Viewership', 'Dividend Policy', 'Tax Contingency', 'Regulatory Contingency')."
     )
     summary: CitedText = Field(
-        description="Concise, strictly factual bullet extracted from the filing without editorializing."
+        description="Concise, atomic factual statement with exact names, dates, or numbers from the filing. NEVER copy promotional superlatives ('fastest ever', 'record-breaking', 'biggest in over a decade', 'world's largest'), SEC safe-harbor disclaimers, seasonality boilerplate, or 'the Company believes' opinion sentences."
     )
 
 
