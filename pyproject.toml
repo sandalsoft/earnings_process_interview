@@ -1,0 +1,33 @@
+[project]
+name = "reducto-lp-earnings"
+version = "0.1.0"
+description = "Issuer-agnostic LP quarterly earnings extraction, deterministic accounting reconciliation, annotated audit PDFs, and institutional Excel workbooks built on Reducto V3."
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "reductoai>=0.16.0",
+    "pydantic>=2.7",
+    "openpyxl>=3.1",
+    "pymupdf>=1.24",
+    "python-dotenv>=1.0",
+    "rich>=13.7",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "ruff>=0.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+line-length = 108
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
